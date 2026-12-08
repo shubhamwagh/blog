@@ -1,0 +1,124 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '../styles/global.css';
+import { SITE } from '../config';
+
+interface Props { title?: string; description?: string; type?: 'website' | 'article'; published?: Date; noindex?: boolean }
+const { title, description = SITE.tagline, type = 'website', published, noindex = false } = Astro.props;
+const fullTitle = title ? `${title} - ${SITE.name}` : `${SITE.name} - ${SITE.tagline}`;
+const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const path = Astro.url.pathname;
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{fullTitle}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex" />}
+  <meta name="author" content={SITE.author} />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate" type="application/rss+xml" title={SITE.name} href="/feed_rss_created.xml" />
+  <meta property="og:type" content={type} />
+  <meta property="og:site_name" content={SITE.name} />
+  <meta property="og:title" content={title ?? SITE.name} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={`${SITE.url}/og.png`} />
+  <meta name="twitter:card" content="summary_large_image" />
+  {published && <meta property="article:published_time" content={published.toISOString()} />}
+  <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
+  <script is:inline>
+    document.documentElement.dataset.theme = localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  </script>
+  <script is:inline defer src="/stats/script.js" data-website-id="619386f8-2b59-47a6-93e5-bbce566f7180"></script>
+  <slot name="head" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label={`${SITE.name} home`}>
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="var(--ink)" />
+          <path d="M9 11l5 5-5 5" fill="none" stroke="var(--bg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="16" y="19.4" width="8" height="2.6" rx="1.3" fill="var(--led)"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.5;.5001;1" dur="1.1s" repeatCount="indefinite" /></rect>
+        </svg>
+        <span>{SITE.name}</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="/archive/" aria-current={path.startsWith('/archive') ? 'page' : undefined}>Writing</a>
+        <a href="/series/" aria-current={path.startsWith('/series') ? 'page' : undefined}>Series</a>
+        <a href="/topics/" aria-current={path.startsWith('/topic') ? 'page' : undefined}>Topics</a>
+        <button class="icon-btn" id="search-open" type="button" aria-label="Search (press /)">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="icon-btn" id="theme" type="button" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main"><slot /></main>
+
+  <footer class="site-footer">
+    <div class="wrap foot">
+      <p>&copy; 2026{year > 2026 && `-${year}`} {SITE.author}</p>
+      <ul class="foot-links">
+        {SITE.links.map((l) => <li><a href={l.href} rel="me noopener" target="_blank">{l.label}</a></li>)}
+        <li><a href="/feed_rss_created.xml">RSS</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog id="search" aria-label="Search">
+    <div class="search-box">
+      <div id="pagefind"></div>
+      <p class="muted search-hint">Esc to close</p>
+    </div>
+  </dialog>
+
+  <script>
+    const root = document.documentElement;
+    document.getElementById('theme')!.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      localStorage.setItem('theme', next);
+      window.dispatchEvent(new CustomEvent('themechange', { detail: next }));
+    });
+
+    const dlg = document.getElementById('search') as HTMLDialogElement;
+    let loaded = false;
+    async function openSearch() {
+      dlg.showModal();
+      if (!loaded) {
+        loaded = true;
+        const css = document.createElement('link');
+        css.rel = 'stylesheet'; css.href = '/pagefind/pagefind-ui.css';
+        document.head.append(css);
+        try {
+          // @ts-ignore built by pagefind after astro build
+          await import(/* @vite-ignore */ '/pagefind/pagefind-ui.js');
+          // @ts-ignore
+          new PagefindUI({ element: '#pagefind', showSubResults: true, showImages: false, autofocus: true });
+        } catch {
+          document.getElementById('pagefind')!.textContent = 'Search is available on the built site.';
+        }
+      }
+      (dlg.querySelector('input') as HTMLInputElement | null)?.focus();
+    }
+    document.getElementById('search-open')!.addEventListener('click', openSearch);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement;
+      if (e.key === '/' && !dlg.open && !/INPUT|TEXTAREA/.test(t.tagName)) { e.preventDefault(); openSearch(); }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { TOPICS } from '../../config';
+import { allPosts, topicsOf } from '../../lib/posts';
+export const getStaticPaths = () => TOPICS.map((t) => ({ params: { topic: t.slug }, props: { topic: t } }));
+const { topic } = Astro.props;
+const posts = (await allPosts()).filter((p) => topicsOf(p).some((t) => t.slug === topic.slug));
+---
+<Base title={topic.name} description={topic.blurb} noindex={!posts.length}>
+  <div class="wrap">
+    <header class="page-head"><h1>{topic.name}</h1><p>{topic.blurb}</p></header>
+    {posts.length ? <PostList posts={posts} desc /> : <p class="empty">Nothing here yet. The first posts on {topic.name.toLowerCase()} are being written.</p>}
+  </div>
+</Base>

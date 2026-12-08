@@ -1,0 +1,15 @@
+---
+import { SERIES_BLURBS, SERIES_ICONS } from '../config';
+import RackIcon from './RackIcon.astro';
+import type { Post } from '../lib/posts';
+const { series } = Astro.props as { series: { name: string; slug: string; posts: Post[] }[] };
+---
+<ul class="rows">
+  {series.map((s) => (
+    <li><a class="row series-row" href={`/series/${s.slug}/`}>
+      <span class="ico">{SERIES_ICONS[s.name] === 'rack' ? <RackIcon /> : <span class="dot" />}</span>
+      <span class="t">{s.name}{SERIES_BLURBS[s.name] && <small>{SERIES_BLURBS[s.name]}</small>}</span>
+      <span class="d mono">{s.posts.length} parts</span>
+    </a></li>
+  ))}
+</ul>

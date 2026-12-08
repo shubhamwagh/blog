@@ -1,0 +1,188 @@
+---
+import Base from '../layouts/Base.astro';
+import { render } from 'astro:content';
+import { allPosts, fmtDate, postUrl, seriesOf, topicsOf, categoryUrl, type Post } from '../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await allPosts();
+  const series = seriesOf(posts);
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post, series: series.find((s) => s.name === post.data.series) } }));
+}
+const { post, series } = Astro.props as { post: Post; series?: { name: string; slug: string; posts: Post[] } };
+const { Content } = await render(post);
+const idx = series?.posts.findIndex((p) => p.id === post.id) ?? -1;
+const prev = series && idx > 0 ? series.posts[idx - 1] : undefined;
+const next = series && idx >= 0 ? series.posts[idx + 1] : undefined;
+const hasMermaid = post.rendered?.html.includes('language-mermaid') ?? false;
+---
+<Base title={post.data.title} description={post.data.description} type="article" published={post.data.date}>
+  <article class="narrow" data-pagefind-body>
+    <header class="post-head">
+      <div class="meta mono" data-pagefind-ignore>
+        <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>
+        <span>&middot;</span><span>{post.data.minutes} min read</span>
+        {topicsOf(post).map((t) => <><span>&middot;</span><a href={`/topic/${t.slug}/`}>{t.name}</a></>)}
+      </div>
+      <h1>{post.data.title}</h1>
+      {post.data.description && <p class="lede" data-pagefind-ignore>{post.data.description}</p>}
+    </header>
+
+    {series && (
+      <details class="series-box" data-pagefind-ignore>
+        <summary>{series.name}<span class="mono">{idx + 1} / {series.posts.length}</span></summary>
+        <ol>
+          {series.posts.map((p) => <li aria-current={p.id === post.id ? 'page' : undefined}><a href={postUrl(p)}>{p.data.title}</a></li>)}
+        </ol>
+      </details>
+    )}
+
+    <div class="prose"><Content /></div>
+
+    <p class="post-foot" data-pagefind-ignore>
+      <span>Filed under <Fragment set:html={post.data.categories.map((c) => `<a href="${categoryUrl(c)}">${c}</a>`).join(', ')} /></span>
+    </p>
+
+    {(prev || next) && (
+      <nav class="post-nav" aria-label="Series navigation" data-pagefind-ignore>
+        {prev && <a href={postUrl(prev)}><small>Previous</small>{prev.data.title}</a>}
+        {next && <a class="next" href={postUrl(next)}><small>Next</small>{next.data.title}</a>}
+      </nav>
+    )}
+
+    {post.data.comments && (
+      <section class="comments" data-pagefind-ignore>
+        <h2 class="label">Comments</h2>
+        <div id="giscus"></div>
+      </section>
+    )}
+  </article>
+
+  <script>
+    for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre.astro-code')) {
+      const b = document.createElement('button');
+      b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+      b.onclick = async () => { await navigator.clipboard.writeText(pre.querySelector('code')?.innerText ?? ''); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); };
+      pre.append(b);
+    }
+
+    const box = document.getElementById('giscus');
+    if (box) {
+      const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark_dimmed' : 'light');
+      const s = document.createElement('script');
+      Object.entries({
+        src: 'https://giscus.app/client.js', 'data-repo': 'shubhamwagh/blog', 'data-repo-id': 'R_kgDOSh2Phw',
+        'data-category': 'Announcements', 'data-category-id': 'DIC_kwDOSh2Ph84C9Ygj', 'data-mapping': 'pathname',
+        'data-strict': '0', 'data-reactions-enabled': '1', 'data-emit-metadata': '0', 'data-input-position': 'top',
+        'data-theme': theme(), 'data-lang': 'en', 'data-loading': 'lazy', crossorigin: 'anonymous',
+      }).forEach(([k, v]) => s.setAttribute(k, v));
+      s.async = true;
+      box.append(s);
+      addEventListener('themechange', () =>
+        document.querySelector<HTMLIFrameElement>('iframe.giscus-frame')?.contentWindow?.postMessage({ giscus: { setConfig: { theme: theme() } } }, 'https://giscus.app'));
+    }
+  </script>
+  {hasMermaid && (
+    <dialog id="diagram" aria-label="Diagram"><button type="button" class="diagram-close" aria-label="Close">&times;</button><div class="diagram-body"></div></dialog>
+    <script>
+      import mermaid from 'mermaid';
+      import elk from '@mermaid-js/layout-elk';
+      mermaid.registerLayoutLoaders(elk);
+      const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+      const blocks = [...document.querySelectorAll<HTMLElement>('pre > code.language-mermaid')].map((code) => {
+        const fig = document.createElement('figure');
+        fig.className = 'mermaid-wrap';
+        fig.tabIndex = 0;
+        fig.title = 'Click to enlarge';
+        code.parentElement!.replaceWith(fig);
+        return { fig, src: code.textContent ?? '' };
+      });
+      let n = 0;
+      // Posts mark nodes with `class X highlight`; colours come from the site theme.
+      const withTheme = (src: string) => /^\s*(flowchart|graph)\b/m.test(src) ? `${src.trimEnd()}\nclassDef highlight fill:${css('--ink')},stroke:${css('--ink')},color:${css('--bg')}` : src;
+      const render = async (src: string) => (await mermaid.render(`mmd${n++}`, withTheme(src))).svg;
+      const size = (svg: string) => { const m = svg.match(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/); return m ? { w: +m[1], h: +m[2] } : { w: 0, h: 0 }; };
+
+      // Put each group title in whichever inside corner no arrow or box touches, drawn above the lines.
+      function placeClusterTitles(svg: SVGSVGElement) {
+        const top = (svg.querySelector('g.root') ?? svg) as SVGGElement;
+        const toTop = (e: SVGGraphicsElement) => top.getCTM()!.inverse().multiply(e.getCTM()!);
+        const pts: DOMPoint[] = [];
+        svg.querySelectorAll<SVGPathElement>('.edgePaths path, path.flowchart-link').forEach((path) => {
+          const m = toTop(path), len = path.getTotalLength();
+          for (let d = 0; d <= len; d += 3) pts.push(path.getPointAtLength(d).matrixTransform(m));
+        });
+        const boxes = [...svg.querySelectorAll<SVGGraphicsElement>('g.node')].map((n) => {
+          const b = n.getBBox(), m = toTop(n), p = new DOMPoint(b.x, b.y).matrixTransform(m);
+          return { x: p.x, y: p.y, w: b.width, h: b.height };
+        });
+        svg.querySelectorAll<SVGGElement>('g.cluster').forEach((c) => {
+          const r = c.querySelector('rect'), label = c.querySelector<SVGGElement>('.cluster-label'), fo = label?.querySelector('foreignObject');
+          if (!r || !label || !fo) return;
+          const o = new DOMPoint(+r.getAttribute('x')!, +r.getAttribute('y')!).matrixTransform(toTop(c));
+          const W = +r.getAttribute('width')!, H = +r.getAttribute('height')!;
+          const w = (fo.querySelector('span')?.getBoundingClientRect().width ?? +fo.getAttribute('width')!) / (svg.getScreenCTM()?.a || 1) + 4, h = +fo.getAttribute('height')!;
+          const spots = [[o.x + 8, o.y + 6], [o.x + W - w - 8, o.y + 6], [o.x + 8, o.y + H - h - 6], [o.x + W - w - 8, o.y + H - h - 6]];
+          const pad = 6;
+          const hits = ([x, y]: number[]) =>
+            pts.filter((p) => p.x > x - pad && p.x < x + w + pad && p.y > y - pad && p.y < y + h + pad).length +
+            100 * boxes.filter((b) => b.x < x + w + pad && b.x + b.w > x - pad && b.y < y + h + pad && b.y + b.h > y - pad).length;
+          const best = spots.reduce((a, b) => (hits(b) < hits(a) ? b : a));
+          label.setAttribute('transform', `translate(${best[0]}, ${best[1]})`);
+          top.appendChild(label);
+        });
+      }
+
+      async function draw() {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        mermaid.initialize({
+          startOnLoad: false, securityLevel: 'strict', theme: 'base',
+          layout: 'elk', look: 'classic', elk: { nodePlacementStrategy: 'BRANDES_KOEPF', mergeEdges: false },
+          flowchart: { htmlLabels: true, curve: 'basis', padding: 14, nodeSpacing: 40, rankSpacing: 50 },
+          themeVariables: {
+            fontFamily: 'Geist Variable, system-ui, sans-serif', fontSize: '15px', darkMode: dark,
+            background: css('--surface'), primaryColor: css('--surface'), primaryBorderColor: css('--muted'), primaryTextColor: css('--ink'),
+            secondaryColor: css('--code-bg'), tertiaryColor: css('--bg'), lineColor: css('--muted'), textColor: css('--ink'),
+            clusterBkg: css('--bg'), clusterBorder: css('--line'), edgeLabelBackground: css('--surface'),
+            actorBkg: css('--surface'), actorBorder: css('--muted'), signalColor: css('--muted'), noteBkgColor: css('--code-bg'), noteBorderColor: css('--line'),
+          },
+        });
+        for (const b of blocks) {
+          const avail = b.fig.clientWidth - 40;
+          let svg = await render(b.src);
+          const wide = /^\s*(flowchart|graph)\s+(LR|RL)\b/m;
+          if (size(svg).w > avail * 1.2 && wide.test(b.src)) {
+            const alt = await render(b.src.replace(wide, '$1 TB'));
+            const s = (x: string) => Math.min(1, avail / size(x).w);
+            if (s(alt) > s(svg)) svg = alt;
+          }
+          const { w } = size(svg);
+          b.fig.innerHTML = svg;
+          const el = b.fig.querySelector('svg')!;
+          el.removeAttribute('style');
+          el.querySelectorAll('.edgeLabels').forEach((g) => g.parentNode!.appendChild(g));
+          placeClusterTitles(el);
+          el.style.width = `${w * 0.75 > avail ? w * 0.75 : Math.min(w, avail)}px`;
+          el.style.maxWidth = 'none';
+          el.removeAttribute('height');
+        }
+      }
+      draw();
+      addEventListener('themechange', draw);
+
+      const dlg = document.getElementById('diagram') as HTMLDialogElement;
+      const body = dlg.querySelector('.diagram-body')!;
+      const open = (fig: HTMLElement) => {
+        body.innerHTML = fig.innerHTML;
+        const el = body.querySelector('svg');
+        if (el) { const { w } = size(fig.innerHTML); el.style.width = `${Math.max(w, Math.min(innerWidth * 0.9, w * 1.6))}px`; }
+        dlg.showModal();
+      };
+      for (const b of blocks) {
+        b.fig.addEventListener('click', () => open(b.fig));
+        b.fig.addEventListener('keydown', (e) => e.key === 'Enter' && open(b.fig));
+      }
+      dlg.querySelector('.diagram-close')!.addEventListener('click', () => dlg.close());
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    </script>
+  )}
+</Base>

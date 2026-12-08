@@ -20,7 +20,7 @@ series: Homelab From Scratch (Hands-On Build)
 # Remote access: Headscale (self-hosted Tailscale)
 
 By now you have a real cluster: nodes talking over Cilium, apps behind Traefik, secrets in
-Git. But the whole thing lives on your LAN. The moment you leave the house, you can't reach it —
+Git. But the whole thing lives on your LAN. The moment you leave the house, you can't reach it - 
 and you certainly can't reach it safely from a phone on mobile data.
 
 In the [last episode](/secrets-without-plaintext-sops--age/) we locked secrets in Git. This
@@ -33,8 +33,8 @@ control plane called **Headscale**.
 
 [Tailscale](https://tailscale.com) is a fantastic mesh VPN built on WireGuard. Every device gets
 a stable `100.64.x.x` IP, they find each other and talk directly, and you manage who can reach
-what with ACLs. The catch: the *control plane* — the server that hands out keys, keeps the node
-list, and enforces policy — is run by Tailscale Inc. The free tier is generous but capped, and
+what with ACLs. The catch: the *control plane* - the server that hands out keys, keeps the node
+list, and enforces policy - is run by Tailscale Inc. The free tier is generous but capped, and
 your device graph lives on their servers.
 
 **Headscale** is an open-source, API-compatible reimplementation of that control plane. You run
@@ -85,14 +85,14 @@ Two planes, don't confuse them:
   talk *directly*. Your VPS is not in the path.
 
 When a nasty NAT blocks a direct connection, traffic falls back to the **DERP** relay (also on
-your VPS, WireGuard-over-TCP on 443). That's why we enable the embedded DERP server below — it
+your VPS, WireGuard-over-TCP on 443). That's why we enable the embedded DERP server below - it
 saves you when a phone or hotel Wi-Fi won't allow P2P.
 
 ## What you'll need
 
 - A VPS with a **public IPv4** address. An Oracle Cloud "Always Free" `VM.Standard.E2.1.Micro`
   (Ubuntu 24.04) is enough; Hetzner/Akamai/Lightsail work too.
-- A domain you control. We'll use `example.com` throughout — substitute yours.
+- A domain you control. We'll use `example.com` throughout - substitute yours.
 - These ports open **to the world** on the VPS:
 
 | Protocol | Port   | Purpose                                  |
@@ -104,12 +104,12 @@ saves you when a phone or hotel Wi-Fi won't allow P2P.
 | UDP      | 3478   | STUN (NAT traversal)                     |
 
 !!! warning "Cloudflare proxy will silently break this"
-    Headscale speaks the **TS2021** protocol — a WebSocket upgrade over HTTPS. Cloudflare's
+    Headscale speaks the **TS2021** protocol - a WebSocket upgrade over HTTPS. Cloudflare's
     proxy strips the `Upgrade: websocket` header (even with WebSockets "enabled"), so the
     connection fails with no obvious error. Point your DNS **directly** at the VPS IP (grey
     cloud / "DNS only" if you use Cloudflare). A plain public IP is required here.
 
-## Step 1 — Point DNS at your VPS
+## Step 1 - Point DNS at your VPS
 
 Create an **A record**:
 
@@ -124,7 +124,7 @@ dig +short headscale.example.com
 # -> YOUR_VPS_PUBLIC_IP
 ```
 
-## Step 2 — Open the firewall
+## Step 2 - Open the firewall
 
 On the VPS itself (assuming `ufw`):
 
@@ -135,10 +135,10 @@ sudo ufw allow 3478/udp
 sudo ufw enable
 ```
 
-If your provider has a separate security list (Oracle does), open the same five ports there too —
+If your provider has a separate security list (Oracle does), open the same five ports there too - 
 `ufw` alone won't help if the cloud firewall drops the packet first.
 
-## Step 3 — Install Headscale
+## Step 3 - Install Headscale
 
 Headscale ships a single static binary. The cleanest install is the official `.deb`:
 
@@ -150,7 +150,7 @@ sudo dpkg -i /tmp/headscale.deb
 ```
 
 The package drops a `systemd` unit and a default config dir. Now write your real config. This is
-the heart of the setup — it turns on TLS (via Let's Encrypt), the embedded DERP relay, MagicDNS,
+the heart of the setup - it turns on TLS (via Let's Encrypt), the embedded DERP relay, MagicDNS,
 and points at your ACL file:
 
 ```yaml
@@ -218,7 +218,7 @@ unix_socket: /var/run/headscale/headscale.sock
 
 !!! info "Two domain names on purpose"
     `server_url` is `headscale.example.com` (where clients connect). `base_domain` under `dns:`
-    is `hs.example.com` — the suffix MagicDNS gives your machines (e.g. `node1.hs.example.com`).
+    is `hs.example.com` - the suffix MagicDNS gives your machines (e.g. `node1.hs.example.com`).
     They **must differ**, or MagicDNS resolves the wrong thing. Pick any subdomain you own.
 
 Start it and confirm it's healthy (the first start fetches the TLS cert, so give it a few seconds):
@@ -230,7 +230,7 @@ sudo headscale version
 curl -fsS https://headscale.example.com/health      # -> {"status":"pass"}
 ```
 
-## Step 4 — Create a user and your ACL policy
+## Step 4 - Create a user and your ACL policy
 
 Headscale organizes devices under **users** (think: namespaces). Create one:
 
@@ -239,7 +239,7 @@ sudo headscale users create myuser
 ```
 
 Now write the ACL policy. Headscale uses *HuJSON* (JSON with comments and trailing commas), so
-keep the comments — they make the policy readable:
+keep the comments - they make the policy readable:
 
 ```json
 // /etc/headscale/acl.json
@@ -275,11 +275,11 @@ keep the comments — they make the policy readable:
 
 What each block buys you:
 
-- `acls` — who may reach what. `*` → `*:*` is "everything can talk to everything." Tighten it
+- `acls` - who may reach what. `*` → `*:*` is "everything can talk to everything." Tighten it
   later; start open so the mesh actually works while you learn.
-- `tagOwners` + `ssh` — only `group:admin` may tag devices `tag:homelab`, and may SSH to any
+- `tagOwners` + `ssh` - only `group:admin` may tag devices `tag:homelab`, and may SSH to any
   node (uses Tailscale's built-in SSH, no port 22 exposed).
-- `autoApprovers.routes` — **the key trick for a homelab**: any device tagged `tag:homelab` that
+- `autoApprovers.routes` - **the key trick for a homelab**: any device tagged `tag:homelab` that
   advertises the `192.168.1.0/24` route gets it approved *automatically*. No manual step every
   time a node reconnects.
 
@@ -289,7 +289,7 @@ Headscale reloads the policy file on the fly, but restart to be safe:
 sudo systemctl restart headscale
 ```
 
-## Step 5 — Join your laptop and phone
+## Step 5 - Join your laptop and phone
 
 Generate a **pre-auth key** so devices can register without you copying a URL by hand:
 
@@ -299,7 +299,7 @@ sudo headscale preauthkeys create --user myuser --reusable --expiration 2h
 #   hskey:abc123...
 ```
 
-On your laptop (Linux/macOS/Windows — install the Tailscale app first):
+On your laptop (Linux/macOS/Windows - install the Tailscale app first):
 
 ```bash
 tailscale up \
@@ -308,7 +308,7 @@ tailscale up \
   --accept-routes
 ```
 
-`--accept-routes` means "also route traffic for subnets other nodes advertise" — you'll want that
+`--accept-routes` means "also route traffic for subnets other nodes advertise" - you'll want that
 so your laptop can reach the LAN through a node.
 
 On a phone: install Tailscale, tap profile → **Log in** → **Use a different server**, enter
@@ -316,7 +316,7 @@ On a phone: install Tailscale, tap profile → **Log in** → **Use a different 
 a login *URL* instead of a key field, open that URL on a machine with `headscale` access and run
 `sudo headscale nodes register --user myuser --key <key>` to finish the join.
 
-## Step 6 — Join the homelab nodes (and expose your LAN)
+## Step 6 - Join the homelab nodes (and expose your LAN)
 
 On each of your three nodes, install the client and bring it up *tagged* as homelab, advertising
 the LAN route:
@@ -333,18 +333,18 @@ sudo tailscale up \
 ```
 
 Repeat with `--hostname node2` / `node3`. Because of the `autoApprovers` rule in Step 4, the
-`192.168.1.0/24` route is approved the instant each node appears — you do **not** need to run
+`192.168.1.0/24` route is approved the instant each node appears - you do **not** need to run
 `headscale nodes approve-routes` by hand.
 
 !!! info "Going further"
     HomeOps wraps the per-node join in an Ansible playbook so `make tailscale` registers all
-    three nodes at once. You don't need that — the three `tailscale up` commands above are the
+    three nodes at once. You don't need that - the three `tailscale up` commands above are the
     whole mechanism, pasted straight into each node's shell.
 
 The payoff: from your laptop on a café Wi-Fi, `ping 192.168.1.10` (a node, or any LAN device)
 just works, tunneled through the tailnet.
 
-## Step 7 — Verify the mesh
+## Step 7 - Verify the mesh
 
 On the VPS:
 
@@ -366,7 +366,7 @@ ping node1.hs.example.com     # MagicDNS name from base_domain
 If a node shows but `ping` fails, check the two usual suspects: the `192.168.1.0/24` route is
 approved (`headscale nodes list` shows it), and every device used `--accept-routes`.
 
-## Going further — a web UI (Headplane)
+## Going further - a web UI (Headplane)
 
 The CLI is all you need, but [Headplane](https://headplane.dev) gives you a browser UI to manage
 users, nodes, and keys. Run it anywhere that can reach `https://headscale.example.com`, give it
@@ -385,7 +385,7 @@ headscale:
 ```
 
 In the HomeOps stack Headplane runs *in the cluster* behind Traefik, talking to the VPS over the
-public URL — a nice example of the cluster and the VPS cooperating. Treat it as optional polish.
+public URL - a nice example of the cluster and the VPS cooperating. Treat it as optional polish.
 
 ## Common mistakes
 
@@ -397,19 +397,19 @@ public URL — a nice example of the cluster and the VPS cooperating. Treat it a
   (slower) or fail entirely behind strict NAT.
 - **`base_domain` == `server_url` domain.** MagicDNS breaks. Keep them separate subdomains.
 - **`ephemeral` nodes.** By default a machine that goes offline long enough is forgotten. For
-  homelab nodes you usually want them *persistent* — they are, unless you pass `--ephemeral`.
+  homelab nodes you usually want them *persistent* - they are, unless you pass `--ephemeral`.
 
 ## Lessons learned
 
 - Your VPS does almost no work: it only brokers the first handshake. Real traffic is WireGuard
   peer-to-peer, so bandwidth and latency stay between the two devices.
-- The embedded DERP relay is the unsung hero — it's what keeps things working from restrictive
+- The embedded DERP relay is the unsung hero - it's what keeps things working from restrictive
   networks where P2P is impossible.
 - ACLs-as-code feels odd until your third device, then you'll wonder why you ever did port
   forwards by hand.
 
 ---
 
-*Part of the [Homelab From Scratch (Hands-On Build)](/) series — previous:
+*Part of the [Homelab From Scratch (Hands-On Build)](/) series - previous:
 [Secrets without plaintext: SOPS + age](/secrets-without-plaintext-sops--age/). Next up:
 [episode 9: monitoring that pages you (Prometheus + Grafana + ntfy)](/monitoring-that-pages-you-prometheus--grafana--ntfy/)

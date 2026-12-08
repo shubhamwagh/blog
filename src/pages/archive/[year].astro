@@ -1,0 +1,14 @@
+---
+import Base from '../../layouts/Base.astro';
+import Archive from '../../components/Archive.astro';
+import { allPosts } from '../../lib/posts';
+export async function getStaticPaths() {
+  const posts = await allPosts();
+  return [...new Set(posts.map((p) => p.data.date.getUTCFullYear()))].map((y) => ({ params: { year: String(y) }, props: { posts: posts.filter((p) => p.data.date.getUTCFullYear() === y) } }));
+}
+const { year } = Astro.params;
+const { posts } = Astro.props;
+---
+<Base title={`Archive ${year}`} description={`Posts from ${year}.`}>
+  <div class="wrap"><header class="page-head"><h1>{year}</h1><p>Posts from {year}.</p></header><Archive posts={posts} /></div>
+</Base>

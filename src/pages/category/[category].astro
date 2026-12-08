@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { allPosts } from '../../lib/posts';
+import { slugify } from '../../lib/slug';
+export async function getStaticPaths() {
+  const posts = await allPosts();
+  const names = [...new Set(posts.flatMap((p) => p.data.categories))];
+  return names.map((name) => ({ params: { category: slugify(name) }, props: { name, posts: posts.filter((p) => p.data.categories.includes(name)) } }));
+}
+const { name, posts } = Astro.props;
+---
+<Base title={name} description={`Posts filed under ${name}.`}>
+  <div class="wrap">
+    <header class="page-head"><h1>{name}</h1><p>Posts filed under {name}.</p></header>
+    <PostList posts={posts} desc />
+  </div>
+</Base>

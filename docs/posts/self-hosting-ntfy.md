@@ -12,13 +12,13 @@ tags:
   - notifications
   - privacy
 comments: true
-series: Building a Self-Hosted Homelab
+series: Inside My Homelab
 ---
 
 # Self-Hosting ntfy: Your Own Push Notification Server
 
 In the [last post](/how-my-3-node-k3s-homelab-actually-works/) I walked through the moving parts of the
-cluster — k3s, Cilium, Traefik, cert-manager, Longhorn, Flux. This one is a concrete example
+cluster - k3s, Cilium, Traefik, cert-manager, Longhorn, Flux. This one is a concrete example
 of that architecture doing something useful: a **push-notification server** I run myself,
 called [ntfy](https://ntfy.sh).
 
@@ -36,8 +36,8 @@ Picture the loop I actually wanted:
 > A script on the homelab notices something → my phone buzzes → I act.
 
 The usual way to close that loop is Firebase Cloud Messaging or Apple Push Notification service.
-Both work, but they require a vendor project, an app registration, and — the part that bothers
-me — your message content leaving your network. For a homelab, where half the fun is *owning*
+Both work, but they require a vendor project, an app registration, and - the part that bothers
+me - your message content leaving your network. For a homelab, where half the fun is *owning*
 the stack, that's a weird place to leak control.
 
 ntfy is one binary (or one container) that speaks plain HTTP. No vendor account, no SDK tax. A
@@ -69,7 +69,7 @@ be *silent* on an iPhone until you reopen the app.
 
 ntfy solves this without giving up privacy: you can tell your server to route only the
 **wake-up ping** through ntfy.sh's public relay, while the **message content** still comes from
-your own server. ntfy.sh then learns "something arrived for this device" — never *what*. It's a
+your own server. ntfy.sh then learns "something arrived for this device" - never *what*. It's a
 clean split: the wake-up is metadata, the content is yours.
 
 On Android, UnifiedPush can let ntfy deliver messages locally as the distributor, so you can
@@ -93,7 +93,7 @@ database, is exposed through **Traefik** with automatic TLS from **cert-manager*
 Let's Encrypt wildcard as everything else), and Cloudflare sits in front so my home IP stays
 hidden.
 
-The entire resource request is almost nothing — tens of millicores of CPU and a few tens of
+The entire resource request is almost nothing - tens of millicores of CPU and a few tens of
 megabytes of memory. It's one of the cheapest "services" in the cluster.
 
 ### The settings that matter for safety
@@ -122,7 +122,7 @@ env:
 Two lines do most of the work: `NTFY_AUTH_DEFAULT_ACCESS=deny-all` and
 `NTFY_ENABLE_SIGNUP=false`. An internet-exposed notification server with open signup is an
 invitation to spam, so both are non-negotiable here. (Authentication itself is configured through
-ntfy's auth database — I won't paste credentials here, but the project docs cover user and token
+ntfy's auth database - I won't paste credentials here, but the project docs cover user and token
 creation clearly.)
 
 !!! tip "Pin your image"
@@ -160,7 +160,7 @@ happens:
   something blocks it.
 
 None of those need a Firebase project. They're `curl` calls in a cron job. The privacy win is
-that the *content* of those alerts — "MOT due", "slot open" — never leaves my network except to
+that the *content* of those alerts - "MOT due", "slot open" - never leaves my network except to
 my own phone.
 
 ## Lessons learned
@@ -178,14 +178,14 @@ A few things I'd tell past-me:
 
 ntfy is a small, high-leverage addition to a homelab. It turns "some script detected something"
 into "my phone buzzed" without handing your messages to a third party. And because it just
-reuses Traefik, cert-manager, and Longhorn, it slots into the cluster I already described — no
+reuses Traefik, cert-manager, and Longhorn, it slots into the cluster I already described - no
 new moving parts to babysit.
 
 If you've followed along with the series, you've now seen the architecture *and* a real app
-living in it. Next time I'll go a level deeper into how Flux keeps all of this — ntfy included —
+living in it. Next time I'll go a level deeper into how Flux keeps all of this - ntfy included - 
 in sync from Git.
 
 ---
 
-*This is part of the [Building a Self-Hosted Homelab](/) series — the previous post was
+*This is part of the [Inside My Homelab](/series/inside-my-homelab/) series - the previous post was
 [How My 3-Node k3s Homelab Actually Works](/how-my-3-node-k3s-homelab-actually-works/).*

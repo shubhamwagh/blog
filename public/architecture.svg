@@ -96,7 +96,7 @@
     <animate attributeName="opacity" values="1;0.1;1" dur="2s" begin="1.33s" repeatCount="indefinite"/>
   </circle>
   <text x="374" y="190" text-anchor="middle" fill="#79c0ff" font-size="10" font-weight="600">blog pod</text>
-  <text x="374" y="204" text-anchor="middle" fill="#6e7681" font-size="9">nginx · MkDocs static site</text>
+  <text x="374" y="204" text-anchor="middle" fill="#6e7681" font-size="9">nginx · Astro static site</text>
   <text x="374" y="217" text-anchor="middle" fill="#6e7681" font-size="7.5">Traefik also routes /stats/* → Umami (LAN-only)</text>
 
   <!-- ═══════════════ ARROW: Cloudflared → CF Edge (L-shape, cloudflared now at top of k3s group) ═══════════════ -->

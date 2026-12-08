@@ -1,0 +1,12 @@
+---
+import { TOPICS } from '../config';
+import { topicsOf, type Post } from '../lib/posts';
+const { posts } = Astro.props as { posts: Post[] };
+const count = (slug: string) => posts.filter((p) => topicsOf(p).some((t) => t.slug === slug)).length;
+---
+<ul class="rows">
+  {TOPICS.map((t) => {
+    const n = count(t.slug);
+    return <li><a class:list={['row', { soon: !n }]} href={`/topic/${t.slug}/`}><span class="t">{t.name}</span><span class="d mono">{n ? `${n} posts` : 'soon'}</span></a></li>;
+  })}
+</ul>

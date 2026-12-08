@@ -1,0 +1,21 @@
+---
+import Base from '../../layouts/Base.astro';
+import RackIcon from '../../components/RackIcon.astro';
+import { SERIES_BLURBS, SERIES_ICONS } from '../../config';
+import { allPosts, fmtDate, postUrl, seriesOf } from '../../lib/posts';
+export async function getStaticPaths() {
+  return seriesOf(await allPosts()).map((s) => ({ params: { series: s.slug }, props: { s } }));
+}
+const { s } = Astro.props;
+---
+<Base title={s.name} description={SERIES_BLURBS[s.name] ?? `${s.name}, in ${s.posts.length} parts.`}>
+  <div class="wrap">
+    <header class="page-head series-head">
+      {SERIES_ICONS[s.name] === 'rack' && <span class="ico"><RackIcon size={26} /></span>}
+      <h1>{s.name}</h1>{SERIES_BLURBS[s.name] && <p>{SERIES_BLURBS[s.name]}</p>}
+    </header>
+    <ol class="rows">
+      {s.posts.map((p, i) => <li><a class="row" href={postUrl(p)}><span class="d mono">{String(i + 1).padStart(2, '0')}</span><span class="t">{p.data.title}</span><time class="d mono opt" datetime={p.data.date.toISOString()}>{fmtDate(p.data.date)}</time></a></li>)}
+    </ol>
+  </div>
+</Base>

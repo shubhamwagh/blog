@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import TopicChips from '../components/TopicChips.astro';
+import SeriesCards from '../components/SeriesCards.astro';
+import { SITE } from '../config';
+import { allPosts, seriesOf } from '../lib/posts';
+const posts = await allPosts();
+---
+<Base description={SITE.intro}>
+  <div class="wrap">
+    <section class="intro">
+      <h1>{SITE.tagline}</h1>
+      <p>{SITE.intro}</p>
+    </section>
+    <section class="section">
+      <h2 class="label">Writing</h2>
+      <PostList posts={posts.slice(0, 10)} />
+      <a class="more" href="/archive/">All {posts.length} posts &rarr;</a>
+    </section>
+    <section class="section">
+      <h2 class="label">Series</h2>
+      <SeriesCards series={seriesOf(posts)} />
+    </section>
+    <section class="section">
+      <h2 class="label">Topics</h2>
+      <TopicChips posts={posts} />
+    </section>
+  </div>
+</Base>

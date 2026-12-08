@@ -50,7 +50,7 @@ Posts will cover specific problems, setup walkthroughs, and things I picked up a
 ## About this blog
 
 !!! info "Meta"
-    This blog runs on the homelab. It is a [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) site, built by GitHub Actions and served as a pod in the same Kubernetes cluster. Publicly accessible via Cloudflare DNS pointing at the cluster's Traefik ingress. Writing about self-hosted infrastructure on self-hosted infrastructure feels right.
+    This blog runs on the homelab. It is an [Astro](https://astro.build/) site, built by GitHub Actions and served as a pod in the same Kubernetes cluster. It is public through a Cloudflare Tunnel, with no ports open on the home network. Writing about self-hosted infrastructure on self-hosted infrastructure feels right.
 
 ## Follow along
 
