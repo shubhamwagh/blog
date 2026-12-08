@@ -1,0 +1,12 @@
+---
+import Base from '../../layouts/Base.astro';
+import SeriesCards from '../../components/SeriesCards.astro';
+import { allPosts, seriesOf } from '../../lib/posts';
+const series = seriesOf(await allPosts());
+---
+<Base title="Series" description="Multi-part series, meant to be read in order.">
+  <div class="wrap">
+    <header class="page-head"><h1>Series</h1><p>Multi-part builds, meant to be read in order.</p></header>
+    <SeriesCards series={series} />
+  </div>
+</Base>

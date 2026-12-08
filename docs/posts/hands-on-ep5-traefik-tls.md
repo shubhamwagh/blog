@@ -26,9 +26,9 @@ nobody on your laptop can hit, and even if it could, it'd be plain HTTP.
 
 Today we fix both at once. We install:
 
-- **Traefik** — the ingress controller (the "front door" that routes outside traffic to the right
+- **Traefik** - the ingress controller (the "front door" that routes outside traffic to the right
   service), and
-- **cert-manager** — which talks to Let's Encrypt and mints **free, automatic TLS certificates**,
+- **cert-manager** - which talks to Let's Encrypt and mints **free, automatic TLS certificates**,
 
 …then wire a **wildcard certificate** (`*.example.com`) through Cloudflare's DNS, and use **Reflector**
 to copy that one cert into every namespace that needs it. Every object below is a file in your repo,
@@ -92,7 +92,7 @@ layer from episode 4). If you followed that episode, it already does.
     --create-namespace -f values.yaml` (same `values:` block), and likewise for cert-manager from
     `https://charts.jetstack.io`. Either path leaves you with the same running controllers.
 
-## Step 1 — Install Traefik
+## Step 1 - Install Traefik
 
 A `HelmRepository` tells Flux where the chart lives, and a `HelmRelease` says "install it, with these
 values." Traefik becomes the **default** ingress class and gets the Cilium VIP you reserved in episode 3.
@@ -150,7 +150,7 @@ spec:
     service:
       type: LoadBalancer
       # Reserve the SAME VIP you gave Cilium's LB in episode 3.
-      # Use your own LAN address here — example only.
+      # Use your own LAN address here - example only.
       annotations:
         lbipam.cilium.io/ips: "192.168.1.2"
 
@@ -194,7 +194,7 @@ Three things to notice: `service.type: LoadBalancer` + the Cilium annotation pin
 VIP; `web → websecure` redirection means plain HTTP is automatically upgraded to HTTPS; and
 `isDefaultClass: true` means any standard `Ingress` you create later defaults to Traefik.
 
-## Step 2 — Install cert-manager
+## Step 2 - Install cert-manager
 
 cert-manager is the bit that actually talks to Let's Encrypt. It needs its CRDs, so `crds.enabled: true`.
 
@@ -256,10 +256,10 @@ spec:
         memory: 128Mi
 ```
 
-## Step 3 — Give cert-manager your Cloudflare token
+## Step 3 - Give cert-manager your Cloudflare token
 
 Let's Encrypt must prove you control `example.com`. With the **DNS-01** challenge it does that by
-writing a TXT record via your DNS provider's API — which is also the *only* way to get a **wildcard**
+writing a TXT record via your DNS provider's API - which is also the *only* way to get a **wildcard**
 cert (`*.example.com`). HTTP-01 (the web-server challenge) cannot issue wildcards.
 
 Create a Cloudflare API Token with **Zone → DNS → Edit** permission for `example.com`, then hand it
@@ -272,12 +272,12 @@ kubectl create secret generic cloudflare-api-token \
   --from-literal=api-token='«your-cloudflare-dns-token»'
 ```
 
-*(That's a placeholder — paste your own token, and never commit the literal value to git. In [episode 7: secrets without plaintext (SOPS + age)](/secrets-without-plaintext-sops--age/) we'll encrypt secrets like this with SOPS + age so they
+*(That's a placeholder - paste your own token, and never commit the literal value to git. In [episode 7: secrets without plaintext (SOPS + age)](/secrets-without-plaintext-sops--age/) we'll encrypt secrets like this with SOPS + age so they
 *can* live in git safely.)*
 
 ```yaml
 # infrastructure/production/networking/cert-manager/secret-cloudflare.example.yaml
-# (Reference only — DO NOT commit your real token. Create it with the kubectl command above.)
+# (Reference only - DO NOT commit your real token. Create it with the kubectl command above.)
 apiVersion: v1
 kind: Secret
 metadata:
@@ -288,7 +288,7 @@ stringData:
   api-token: "«your-cloudflare-dns-token»"
 ```
 
-## Step 4 — ClusterIssuers (Let's Encrypt prod + staging)
+## Step 4 - ClusterIssuers (Let's Encrypt prod + staging)
 
 A `ClusterIssuer` is cluster-wide config for *how* to get certs. We define two: a **staging** one
 (to test against without hitting rate limits) and **prod** (real certs). Both use Cloudflare DNS-01.
@@ -302,7 +302,7 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: you@example.com          # your address — Let's Encrypt emails expiry warnings here
+    email: you@example.com          # your address - Let's Encrypt emails expiry warnings here
     privateKeySecretRef:
       name: letsencrypt-prod-account-key
     solvers:
@@ -336,10 +336,10 @@ spec:
     token and DNS wiring without burning Let's Encrypt's tight rate limits. Flip to `letsencrypt-prod`
     once a staging cert is `Ready`.
 
-## Step 5 — The wildcard Certificate (+ Reflector)
+## Step 5 - The wildcard Certificate (+ Reflector)
 
 Now the actual certificate request. This one asks for `example.com` **and** `*.example.com`, and the
-Reflector annotations tell Reflector to copy the resulting Secret into the namespaces that need it —
+Reflector annotations tell Reflector to copy the resulting Secret into the namespaces that need it - 
 so Traefik (and later your apps) can read the same cert without re-issuing it.
 
 ```yaml
@@ -370,7 +370,7 @@ spec:
     - "*.example.com"
 ```
 
-## Step 6 — Install Reflector
+## Step 6 - Install Reflector
 
 Reflector is a tiny controller that watches for Secrets annotated with the `reflection-allowed`
 annotations above and mirrors them into the listed namespaces. Install it the same Flux way:
@@ -421,7 +421,7 @@ spec:
       retries: 3
 ```
 
-## Step 7 — Prove it: a TLS'd dashboard + a demo app
+## Step 7 - Prove it: a TLS'd dashboard + a demo app
 
 Commit all of the above and let Flux reconcile (`flux reconcile kustomization infrastructure
 --with-source`). Watch cert-manager issue the cert:
@@ -481,7 +481,7 @@ Open `https://traefik.example.com` and you should get a valid certificate and a 
 
 !!! info "How a normal app gets TLS"
     Any app can reuse the same wildcard cert: create an `IngressRoute` (or a standard `Ingress`)
-    in the app's namespace with `tls.secretName: example-com-wildcard-tls` — and because Reflector
+    in the app's namespace with `tls.secretName: example-com-wildcard-tls` - and because Reflector
     already copied that Secret into the namespace, it just works. No per-app cert request needed.
     In [episode 6: distributed storage with Longhorn](/distributed-storage-with-longhorn/) and the capstone we'll stand up real apps this way.
 
@@ -494,19 +494,19 @@ Open `https://traefik.example.com` and you should get a valid certificate and a 
   Keep the `dns01` solver for wildcards.
 - **Traefik serves the cert but app says secret not found.** Reflector only copies into the namespaces
   listed in `reflection-allowed-namespaces`. Add the app's namespace there and re-apply.
-- **`traefik.example.com` doesn't resolve.** You still have to create the DNS A record yourself —
+- **`traefik.example.com` doesn't resolve.** You still have to create the DNS A record yourself - 
   cert-manager does TLS, not DNS. Point it at the VIP from episode 3.
 - **Traefik pod not on the VIP.** Check the `lbipam.cilium.io/ips` annotation actually matches a free
   address in your Cilium IP pool; otherwise Cilium won't assign the VIP.
 
 ## Going further
 
-- **HTTP-01 instead of DNS-01:** fine for single-host certs and needs no DNS provider token — just
+- **HTTP-01 instead of DNS-01:** fine for single-host certs and needs no DNS provider token - just
   enable cert-manager's solver with an `ingress` selector. But it can't do wildcards, which is why
   this series uses DNS-01.
 - **The real HomeOps repo** defines every object above as a Flux `HelmRelease` in exactly this shape
   (Traefik 32.1.0, cert-manager v1.17.2, Reflector 9.*), plus a Cloudflare-Tunnel-only path for the
-  one publicly reachable app. You don't need that repo to follow along — the files in this post are
+  one publicly reachable app. You don't need that repo to follow along - the files in this post are
   the complete, runnable set.
 - **cert-manager approver policies** and short-lived certificates are worth reading about once the
   basics are solid.
@@ -516,12 +516,12 @@ Open `https://traefik.example.com` and you should get a valid certificate and a 
 A cluster with a single, git-managed front door: Traefik routes by hostname, every app can borrow a
 free, auto-renewing wildcard certificate, and Reflector keeps that cert available wherever it's
 needed. From here, deploying an app means "write a Deployment + an IngressRoute that points at the
-wildcard cert" — no manual cert work ever again.
+wildcard cert" - no manual cert work ever again.
 
-Next up: [episode 6: distributed storage with Longhorn](/distributed-storage-with-longhorn/) — we'll give those apps somewhere persistent
+Next up: [episode 6: distributed storage with Longhorn](/distributed-storage-with-longhorn/) - we'll give those apps somewhere persistent
 to store data that survives a pod restart.
 
 ---
 
-*Part of the [Homelab From Scratch (Hands-On Build)](/) series — continue from
+*Part of the [Homelab From Scratch (Hands-On Build)](/) series - continue from
 [episode 4: GitOps with Flux](/gitops-with-flux-let-git-run-your-cluster/).

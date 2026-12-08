@@ -18,35 +18,35 @@ series: Homelab From Scratch (Hands-On Build)
 # Networking with Cilium + a load-balancer VIP
 
 In [episode 2](/install-k3s-across-3-nodes/) you installed k3s across three nodes. If you
-followed it exactly, your nodes have **no networking yet** — we installed k3s with
+followed it exactly, your nodes have **no networking yet** - we installed k3s with
 `--flannel-backend=none` on purpose, leaving the CNI slot empty. A cluster without a CNI is
 just three lonely API servers; no pod can talk to another pod.
 
 Today we fill that slot with **Cilium**, and unlock one of the nicest bare-metal tricks in the
 whole series: giving a `LoadBalancer` Service a **real IP on your LAN** that other machines can
-reach directly — no cloud provider, no port-forwarding gymnastics.
+reach directly - no cloud provider, no port-forwarding gymnastics.
 
 <!-- more -->
 
 ## What Cilium actually gives you
 
-Cilium is a CNI (Container Network Interface) plugin built on **eBPF** — code that runs inside
+Cilium is a CNI (Container Network Interface) plugin built on **eBPF** - code that runs inside
 the Linux kernel to handle networking, load-balancing, and security without bouncing through
 userspace proxies. For our homelab it does three jobs:
 
-- **Pod networking + IPAM** — assigns each pod an IP and routes pod-to-pod traffic.
-- **kube-proxy replacement** — handles Kubernetes Service load-balancing in eBPF instead of
+- **Pod networking + IPAM** - assigns each pod an IP and routes pod-to-pod traffic.
+- **kube-proxy replacement** - handles Kubernetes Service load-balancing in eBPF instead of
   iptables/kube-proxy (faster, and it's what makes the next trick work).
-- **L2 load-balancer announcements** — makes a `LoadBalancer` Service answer on a real LAN IP.
+- **L2 load-balancer announcements** - makes a `LoadBalancer` Service answer on a real LAN IP.
 
 !!! info "CNI in one sentence"
     The CNI is the thing that gives every container an IP and lets containers (and nodes) talk.
     Without it, pods stay in `ContainerCreating` forever because nothing wires up their network.
 
-## Step 1 — Add the Cilium Helm chart
+## Step 1 - Add the Cilium Helm chart
 
 We install Cilium with Helm, the same package manager k3s-friendly projects use. This is a
-normal `helm install` you run from your own machine against your own cluster — no repo-internal
+normal `helm install` you run from your own machine against your own cluster - no repo-internal
 tooling required.
 
 ```bash
@@ -54,7 +54,7 @@ helm repo add cilium https://helm.cilium.io/
 helm repo update
 ```
 
-## Step 2 — Write a values file
+## Step 2 - Write a values file
 
 Create `cilium-values.yaml`. The two lines that matter for this episode are
 `l2announcements.enabled: true` (lets Cilium answer ARP on the LAN) and `ipam.mode: kubernetes`
@@ -89,7 +89,7 @@ hubble:
     `--cluster-cidr` or your apiserver lives elsewhere, grab the real value first:
     `kubectl get svc kubernetes -n default -o jsonpath='{.spec.clusterIP}'`.
 
-## Step 3 — Install Cilium
+## Step 3 - Install Cilium
 
 ```bash
 helm install cilium cilium/cilium \
@@ -113,17 +113,17 @@ cilium status --wait
 
 You should see `Cilium: OK` and every node `Ready`. Your cluster finally has a network.
 
-## Step 4 — The LAN VIP: a LoadBalancer without a cloud
+## Step 4 - The LAN VIP: a LoadBalancer without a cloud
 
 Here's the problem Cilium solves. A `LoadBalancer` Service is designed for cloud providers
 (AWS/GCP/etc.) that provision an external IP for you. On bare metal there's no one to do that,
-so the Service just sits in `pending` forever — *unless* something on your network answers ARP
+so the Service just sits in `pending` forever - *unless* something on your network answers ARP
 for that IP and routes it to a pod.
 
 Cilium does exactly that with two small CRDs:
 
-1. **`CiliumLoadBalancerIPPool`** — a pool of LAN IPs Cilium is allowed to hand out.
-2. **`CiliumL2AnnouncementPolicy`** — which node interfaces may announce those IPs on the LAN.
+1. **`CiliumLoadBalancerIPPool`** - a pool of LAN IPs Cilium is allowed to hand out.
+2. **`CiliumL2AnnouncementPolicy`** - which node interfaces may announce those IPs on the LAN.
 
 Create them as plain files and `kubectl apply`:
 
@@ -168,7 +168,7 @@ kubectl apply -f cilium-ip-pool.yaml -f cilium-l2-policy.yaml
     carve it out of a subnet DHCP doesn't hand out. Adjust `192.168.1.200/28` to whatever fits
     *your* `192.168.1.0/24` (or whatever subnet you used in episode 1).
 
-## Step 5 — Prove it with a demo service
+## Step 5 - Prove it with a demo service
 
 Spin up a throwaway nginx and expose it as a `LoadBalancer`:
 
@@ -211,11 +211,11 @@ flowchart LR
 
 ## Common mistakes
 
-- **Service stuck in `pending`** — you forgot `l2announcements.enabled: true`, or the IP pool
+- **Service stuck in `pending`** - you forgot `l2announcements.enabled: true`, or the IP pool
   isn't applied. Re-check both CRDs exist (`kubectl get ciliumloadbalancerippools`).
-- **`EXTERNAL-IP` shows but curl times out** — the pool overlaps your DHCP range, or the L2
+- **`EXTERNAL-IP` shows but curl times out** - the pool overlaps your DHCP range, or the L2
   policy's `interfaces:` globs don't match your actual NIC names (`ip -br addr` to check).
-- **Pods still `ContainerCreating` after install** — Cilium didn't come up. Check
+- **Pods still `ContainerCreating` after install** - Cilium didn't come up. Check
   `kubectl -n kube-system get pods -l k8s-app=cilium` and the agent logs.
 
 ## Going further
@@ -223,8 +223,8 @@ flowchart LR
 - **Hubble observability:** `kubectl port-forward -n kube-system svc/hubble-ui 12000:80` then
   open `http://localhost:12000` to watch live network flows as a service map.
 - **eBPF kube-proxy replacement** (`kubeProxyReplacement: true` above) means you can even
-  uninstall kube-proxy later — Cilium handles Service routing entirely in the kernel.
-- **CiliumNetworkPolicy** lets you write real L3/L4 (and even L7) network policies — the
+  uninstall kube-proxy later - Cilium handles Service routing entirely in the kernel.
+- **CiliumNetworkPolicy** lets you write real L3/L4 (and even L7) network policies - the
   foundation for the security hardening we'll touch in the final episode.
 
 ## What you have now
@@ -232,11 +232,11 @@ flowchart LR
 A working CNI and a cluster where any `LoadBalancer` Service gets a real, LAN-reachable IP for
 free. That VIP is what Traefik, Longhorn, and every app we deploy later will hang off.
 
-Next up: [episode 4: GitOps with Flux: let git run your cluster](/gitops-with-flux-let-git-run-your-cluster/) — we'll make the cluster
+Next up: [episode 4: GitOps with Flux: let git run your cluster](/gitops-with-flux-let-git-run-your-cluster/) - we'll make the cluster
 reconcile itself from a Git repo so none of this config is handwritten on a single node ever
 again.
 
 ---
 
-*Part of the [Homelab From Scratch (Hands-On Build)](/) series — continue from
+*Part of the [Homelab From Scratch (Hands-On Build)](/) series - continue from
 [episode 2: install k3s across 3 nodes](/install-k3s-across-3-nodes/).

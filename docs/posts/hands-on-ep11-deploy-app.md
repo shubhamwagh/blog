@@ -9,13 +9,13 @@ series: Homelab From Scratch (Hands-On Build)
 
 # Deploy a real app end-to-end (capstone)
 
-You've installed k3s, stood up Cilium, bootstrapped Flux, wired Traefik and Let's Encrypt, deployed Longhorn, encrypted secrets with SOPS + age, installed Headscale for remote access, added Prometheus + Grafana + ntfy alerting, and set up Renovate, Reloader, and CrowdSec. That's a lot of infrastructure — and until now, none of the episodes has asked you to put a **real application** on top of it.
+You've installed k3s, stood up Cilium, bootstrapped Flux, wired Traefik and Let's Encrypt, deployed Longhorn, encrypted secrets with SOPS + age, installed Headscale for remote access, added Prometheus + Grafana + ntfy alerting, and set up Renovate, Reloader, and CrowdSec. That's a lot of infrastructure - and until now, none of the episodes has asked you to put a **real application** on top of it.
 
 This episode fixes that. We'll deploy a small but realistic service from scratch and walk through every layer you've built so far: a namespace, a ServiceAccount, a Deployment, a Service, an Ingress with TLS, a PersistentVolumeClaim on Longhorn, a SOPS-encrypted Secret, and a custom metric we can alert on.
 
 <!-- more -->
 
-This is the capstone for the **Homelab From Scratch (Hands-On Build)** series — the point where all the pieces click together.
+This is the capstone for the **Homelab From Scratch (Hands-On Build)** series - the point where all the pieces click together.
 
 ## What we're deploying
 
@@ -30,29 +30,29 @@ We'll build a tiny "hello" service that:
 By the end, you'll have a template you can adapt for any real app you want to self-host.
 
 !!! tip "You already have all the pieces"
-    This episode doesn't install anything new. It reuses every platform component from earlier episodes — the only difference is that you're wiring them together for a new app instead of following a platform install recipe.
+    This episode doesn't install anything new. It reuses every platform component from earlier episodes - the only difference is that you're wiring them together for a new app instead of following a platform install recipe.
 
 ## The plan (and why each step exists)
 
 Before we write any YAML, here's the order and the reason:
 
-1. **Namespace + ServiceAccount** — every app gets its own namespace and a dedicated ServiceAccount. This is the same pattern HomeOps uses for all its apps: isolates resources, makes RBAC and `kubectl` cleanup obvious, and gives you a natural place for per-app Secrets and ConfigMaps.
+1. **Namespace + ServiceAccount** - every app gets its own namespace and a dedicated ServiceAccount. This is the same pattern HomeOps uses for all its apps: isolates resources, makes RBAC and `kubectl` cleanup obvious, and gives you a natural place for per-app Secrets and ConfigMaps.
 
-2. **PersistentVolumeClaim (Longhorn)** — if your app keeps any state (a counter file, a SQLite database, uploads, config that must survive a restart), it needs a volume. Longhorn gives you a replicated block device; your PVC just asks for storage and Longhorn makes it real across the nodes you set up in [episode 6: distributed storage](/distributed-storage-with-longhorn/).
+2. **PersistentVolumeClaim (Longhorn)** - if your app keeps any state (a counter file, a SQLite database, uploads, config that must survive a restart), it needs a volume. Longhorn gives you a replicated block device; your PVC just asks for storage and Longhorn makes it real across the nodes you set up in [episode 6: distributed storage](/distributed-storage-with-longhorn/).
 
-3. **Deployment** — the actual workload. We'll keep it small: one replica, a volume mount for the counter file, an env var injected from a Secret, and the image pull policy you'd actually use.
+3. **Deployment** - the actual workload. We'll keep it small: one replica, a volume mount for the counter file, an env var injected from a Secret, and the image pull policy you'd actually use.
 
-4. **Service** — a stable ClusterIP so the Deployment, other pods in the cluster, and the Ingress can all reach the app by name.
+4. **Service** - a stable ClusterIP so the Deployment, other pods in the cluster, and the Ingress can all reach the app by name.
 
-5. **Ingress + TLS** — the external-facing piece. Traefik routes `hello.example.com` to your Service, and cert-manager provisions a real Let's Encrypt certificate. This is the same pattern as every other app in the series.
+5. **Ingress + TLS** - the external-facing piece. Traefik routes `hello.example.com` to your Service, and cert-manager provisions a real Let's Encrypt certificate. This is the same pattern as every other app in the series.
 
-6. **Secret (SOPS + age)** — a greeting prefix the app reads at startup. Encrypted in git, decrypted by Flux at apply time. No plaintext secrets anywhere.
+6. **Secret (SOPS + age)** - a greeting prefix the app reads at startup. Encrypted in git, decrypted by Flux at apply time. No plaintext secrets anywhere.
 
-7. **A custom metric + a first alert** — the app exposes a `/metrics` page; we add one Prometheus recording/alert rule so the whole "expose a metric → alertmanager → ntfy" chain from episode 9 has something to fire on.
+7. **A custom metric + a first alert** - the app exposes a `/metrics` page; we add one Prometheus recording/alert rule so the whole "expose a metric → alertmanager → ntfy" chain from episode 9 has something to fire on.
 
-## Step 1 — the namespace and ServiceAccount
+## Step 1 - the namespace and ServiceAccount
 
-Create a directory for the app — call it `hello/` (or anything you like; the name is just the directory and the Kubernetes names inside).
+Create a directory for the app - call it `hello/` (or anything you like; the name is just the directory and the Kubernetes names inside).
 
 ```yaml
 # hello/namespace.yaml
@@ -71,12 +71,12 @@ metadata:
   namespace: hello
 ```
 
-That's it for the account — we aren't giving this app any special Kubernetes permissions (it doesn't need to list pods or read secrets), so the default ServiceAccount behavior is fine once we name it explicitly via the `serviceAccountName: hello` field in the Deployment. Naming it explicitly is still good practice: it makes the pod's identity obvious, and it's the first step toward giving the app a scoped identity later if you ever need one.
+That's it for the account - we aren't giving this app any special Kubernetes permissions (it doesn't need to list pods or read secrets), so the default ServiceAccount behavior is fine once we name it explicitly via the `serviceAccountName: hello` field in the Deployment. Naming it explicitly is still good practice: it makes the pod's identity obvious, and it's the first step toward giving the app a scoped identity later if you ever need one.
 
-!!! info "Going further — RBAC for apps that need Kubernetes API access"
+!!! info "Going further - RBAC for apps that need Kubernetes API access"
     If your app ever needs to talk to the Kubernetes API (listing pods, reading config, etc.), create a `ClusterRole` + `ClusterRoleBinding` (or a namespaced `Role` + `RoleBinding`) scoped to exactly what it needs, and bind it to this ServiceAccount. The HomeOps repo does this for apps like homepage that render a cluster overview. For our hello service, no API access is needed, so we stop at the ServiceAccount.
 
-## Step 2 — the PersistentVolumeClaim
+## Step 2 - the PersistentVolumeClaim
 
 Our counter file lives on disk. Create a PVC that asks Longhorn for 1 GiB:
 
@@ -97,21 +97,21 @@ spec:
 
 A few things worth noticing:
 
-- `storageClassName: longhorn` — this is the StorageClass you installed in [episode 6](/distributed-storage-with-longhorn/). Without it, the PVC would sit in `Pending` forever.
-- `ReadWriteOnce` — the volume can be mounted by one node at a time. That's fine for a single-replica app. If you ever run a multi-replica stateful workload, you'd need `ReadWriteMany` (and a storage backend that supports it — Longhorn supports RWO natively; RWX needs the NFS/other backing path).
-- `1Gi` — over-provisioning storage "just in case" is a real habit; resist it. Start small. Longhorn volumes are cheap to grow later if the app actually needs it, and a 1 GiB volume for a counter file is plenty.
+- `storageClassName: longhorn` - this is the StorageClass you installed in [episode 6](/distributed-storage-with-longhorn/). Without it, the PVC would sit in `Pending` forever.
+- `ReadWriteOnce` - the volume can be mounted by one node at a time. That's fine for a single-replica app. If you ever run a multi-replica stateful workload, you'd need `ReadWriteMany` (and a storage backend that supports it - Longhorn supports RWO natively; RWX needs the NFS/other backing path).
+- `1Gi` - over-provisioning storage "just in case" is a real habit; resist it. Start small. Longhorn volumes are cheap to grow later if the app actually needs it, and a 1 GiB volume for a counter file is plenty.
 
 !!! warning "PVCs persist after you delete the Deployment"
-    If you delete the hello Deployment, the PVC and its data stay — PVCs are independent objects and aren't garbage-collected when their workload disappears. The `reclaimPolicy` controls what happens to the underlying PersistentVolume when you *do* delete the PVC explicitly. The upstream Longhorn chart defaults this to `Delete` (deleting the PVC tears down the volume), but episode 6 set yours to `Retain` — so on your cluster, deleting the PVC leaves the PV intact.
+    If you delete the hello Deployment, the PVC and its data stay - PVCs are independent objects and aren't garbage-collected when their workload disappears. The `reclaimPolicy` controls what happens to the underlying PersistentVolume when you *do* delete the PVC explicitly. The upstream Longhorn chart defaults this to `Delete` (deleting the PVC tears down the volume), but episode 6 set yours to `Retain` - so on your cluster, deleting the PVC leaves the PV intact.
 
-## Step 3 — the Secret (SOPS-encrypted)
+## Step 3 - the Secret (SOPS-encrypted)
 
 The app reads a greeting prefix from an environment variable. We'll store that prefix in a Secret, and encrypt that Secret with SOPS + age so it's safe in git.
 
-First, the **plaintext source** you'd create on your own machine (this is the file you'd encrypt — never commit this plaintext):
+First, the **plaintext source** you'd create on your own machine (this is the file you'd encrypt - never commit this plaintext):
 
 ```yaml
-# hello-secret.yaml  (plaintext — do NOT commit this)
+# hello-secret.yaml  (plaintext - do NOT commit this)
 apiVersion: v1
 kind: Secret
 metadata:
@@ -128,7 +128,7 @@ Then encrypt it:
 sops --encrypt --age age1examplepublickey... --in-place hello-secret.yaml
 ```
 
-After encryption, the file becomes `hello-secret.sops.yaml` — the `sops:` metadata block at the bottom is what tells Flux how to decrypt it at apply time, using the `sops-age` Secret you set up in episode 7.
+After encryption, the file becomes `hello-secret.sops.yaml` - the `sops:` metadata block at the bottom is what tells Flux how to decrypt it at apply time, using the `sops-age` Secret you set up in episode 7.
 
 The encrypted file looks roughly like this (only the first line shown; the real file is longer):
 
@@ -151,9 +151,9 @@ sops:
 ```
 
 !!! warning "Never commit the plaintext version"
-    The whole point of SOPS is that the plaintext `hello-secret.yaml` never enters git. Only `hello-secret.sops.yaml` does. If you accidentally `git add` the plaintext file, `git rm --cached` it and re-add the `.sops.yaml` version before pushing. (A real CI check — like the one in the HomeOps repo's `ci.yml` — would catch an unencrypted secret and fail the build.)
+    The whole point of SOPS is that the plaintext `hello-secret.yaml` never enters git. Only `hello-secret.sops.yaml` does. If you accidentally `git add` the plaintext file, `git rm --cached` it and re-add the `.sops.yaml` version before pushing. (A real CI check - like the one in the HomeOps repo's `ci.yml` - would catch an unencrypted secret and fail the build.)
 
-## Step 4 — the ConfigMap (non-secret config)
+## Step 4 - the ConfigMap (non-secret config)
 
 Not everything belongs in a Secret. The app also needs a non-sensitive config value: which port to listen on, or how often to flush the counter to disk. Put that in a ConfigMap:
 
@@ -171,7 +171,7 @@ data:
 
 Plain ConfigMaps are fine for non-secret values. The distinction matters: ConfigMaps are not encrypted in etcd by default, so they're for configuration that's OK to be readable cluster-wide. Secrets (the SOPS-encrypted ones) are for anything you wouldn't want in plain etcd.
 
-## Step 5 — the Deployment
+## Step 5 - the Deployment
 
 Now the actual workload:
 
@@ -244,18 +244,18 @@ spec:
 
 A few notes on what's here and why:
 
-- `replicas: 1` — a single replica is the right starting point for a homelab app. The counter file is on a RWO volume, which can only be mounted by one node at a time, so more replicas wouldn't help anyway (they'd each need their own PVC, or a shared-storage backend).
-- `serviceAccountName: hello` — ties the pod to the ServiceAccount from step 1. Even though we aren't using it for API access yet, naming it makes the identity explicit and future-proof.
-- `securityContext: runAsNonRoot` — the pod runs as UID 1000, not root. This is the same baseline hardening you saw in the Hermes deployment. Not every app image supports non-root at first (some expect to write to root-owned paths), but when it does work, it's a meaningful reduction in blast radius.
-- `env` from a `secretKeyRef` — the app gets `GREETING_PREFIX` from the SOPS-encrypted Secret. This is the pattern episode 7 introduced; the Secret is decrypted by Flux at apply time, and the value pops into the pod as a normal environment variable. The app never sees SOPS — it just reads `GREETING_PREFIX`.
-- `volumeMounts: /data` — the Longhorn PVC from step 2, mounted at `/data`. The counter file goes here.
-- `resources` — small requests and limits. Homelab apps rarely need much; setting limits prevents a runaway process from starving a node. Start conservative and adjust based on what `kubectl top pods` tells you after the app has been running for a day.
-- `livenessProbe` + `readinessProbe` — both hit `/healthz`. Liveness tells Kubernetes to restart the pod if the app becomes unresponsive; readiness tells the Service to stop sending traffic until the app is ready. For a simple app, a single `/healthz` endpoint is enough to start.
+- `replicas: 1` - a single replica is the right starting point for a homelab app. The counter file is on a RWO volume, which can only be mounted by one node at a time, so more replicas wouldn't help anyway (they'd each need their own PVC, or a shared-storage backend).
+- `serviceAccountName: hello` - ties the pod to the ServiceAccount from step 1. Even though we aren't using it for API access yet, naming it makes the identity explicit and future-proof.
+- `securityContext: runAsNonRoot` - the pod runs as UID 1000, not root. This is the same baseline hardening you saw in the Hermes deployment. Not every app image supports non-root at first (some expect to write to root-owned paths), but when it does work, it's a meaningful reduction in blast radius.
+- `env` from a `secretKeyRef` - the app gets `GREETING_PREFIX` from the SOPS-encrypted Secret. This is the pattern episode 7 introduced; the Secret is decrypted by Flux at apply time, and the value pops into the pod as a normal environment variable. The app never sees SOPS - it just reads `GREETING_PREFIX`.
+- `volumeMounts: /data` - the Longhorn PVC from step 2, mounted at `/data`. The counter file goes here.
+- `resources` - small requests and limits. Homelab apps rarely need much; setting limits prevents a runaway process from starving a node. Start conservative and adjust based on what `kubectl top pods` tells you after the app has been running for a day.
+- `livenessProbe` + `readinessProbe` - both hit `/healthz`. Liveness tells Kubernetes to restart the pod if the app becomes unresponsive; readiness tells the Service to stop sending traffic until the app is ready. For a simple app, a single `/healthz` endpoint is enough to start.
 
-!!! info "Going further — initContainers and config seeding"
-    Real apps often need a one-time setup step before the main container starts: seed a config file if it doesn't exist, run a database migration, or wait for a dependency. That's what an `initContainer` is for. The HomeOps repo's `better-booking-bot` uses a busybox initContainer to seed a config file on its PVC exactly this way. For our hello service, we don't need one — the app can create its counter file on first run — but this is the pattern to reach for when you do.
+!!! info "Going further - initContainers and config seeding"
+    Real apps often need a one-time setup step before the main container starts: seed a config file if it doesn't exist, run a database migration, or wait for a dependency. That's what an `initContainer` is for. The HomeOps repo's `better-booking-bot` uses a busybox initContainer to seed a config file on its PVC exactly this way. For our hello service, we don't need one - the app can create its counter file on first run - but this is the pattern to reach for when you do.
 
-## Step 6 — the Service
+## Step 6 - the Service
 
 Every app that's reachable needs a Service. This one is a plain ClusterIP:
 
@@ -275,11 +275,11 @@ spec:
       targetPort: http
 ```
 
-- `port: 80` — the Service's port, what other pods and the Ingress talk to.
-- `targetPort: http` — the named port from the Deployment's container (`containerPort: 8080`, named `http`). Using a named target port is more robust than a bare number: if you change the container port later, the Service still works as long as the name stays the same.
-- No `type: LoadBalancer` or `nodePort` — Traefik will route to this Service through the Ingress. The LAN-only pattern from episode 3 means most of your apps are reached via the Cilium VIP (the LAN IP your Cilium L2 load-balancer advertises) through Traefik, not directly via a LoadBalancer IP.
+- `port: 80` - the Service's port, what other pods and the Ingress talk to.
+- `targetPort: http` - the named port from the Deployment's container (`containerPort: 8080`, named `http`). Using a named target port is more robust than a bare number: if you change the container port later, the Service still works as long as the name stays the same.
+- No `type: LoadBalancer` or `nodePort` - Traefik will route to this Service through the Ingress. The LAN-only pattern from episode 3 means most of your apps are reached via the Cilium VIP (the LAN IP your Cilium L2 load-balancer advertises) through Traefik, not directly via a LoadBalancer IP.
 
-## Step 7 — the Ingress + TLS
+## Step 7 - the Ingress + TLS
 
 This is where the app becomes reachable from outside the cluster. The Ingress tells Traefik: "routes for `hello.example.com` go to the hello Service, and get a TLS certificate from Let's Encrypt."
 
@@ -314,18 +314,18 @@ spec:
 
 Key points:
 
-- `cert-manager.io/cluster-issuer: letsencrypt-prod` — the annotation that tells cert-manager to procure a certificate for `hello.example.com` using the production Let's Encrypt issuer you set up in episode 5. The first time this Ingress is applied, cert-manager creates a `Certificate` resource, solves the DNS-01 challenge via Cloudflare, and stores the resulting cert in the `hello-tls` Secret.
-- `traefik-security-headers@kubernetescrd` — the Traefik middleware that adds security headers (HSTS, X-Frame-Options, etc.) to responses. This is the same middleware every other app in the series uses, defined once in your Traefik configuration and referenced by name here.
-- `ingressClassName: traefik` — tells Kubernetes to hand this Ingress to Traefik's controller, not to any other ingress controller that might be in the cluster.
-- `tls.secretName: hello-tls` — the Secret cert-manager creates/renews. You don't create this yourself; cert-manager owns it. If you need to inspect the cert, `kubectl get secret hello-tls -n hello -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -text -noout`.
-- `backend.service.name: hello` + `port.number: 80` — matches the Service from step 6.
+- `cert-manager.io/cluster-issuer: letsencrypt-prod` - the annotation that tells cert-manager to procure a certificate for `hello.example.com` using the production Let's Encrypt issuer you set up in episode 5. The first time this Ingress is applied, cert-manager creates a `Certificate` resource, solves the DNS-01 challenge via Cloudflare, and stores the resulting cert in the `hello-tls` Secret.
+- `traefik-security-headers@kubernetescrd` - the Traefik middleware that adds security headers (HSTS, X-Frame-Options, etc.) to responses. This is the same middleware every other app in the series uses, defined once in your Traefik configuration and referenced by name here.
+- `ingressClassName: traefik` - tells Kubernetes to hand this Ingress to Traefik's controller, not to any other ingress controller that might be in the cluster.
+- `tls.secretName: hello-tls` - the Secret cert-manager creates/renews. You don't create this yourself; cert-manager owns it. If you need to inspect the cert, `kubectl get secret hello-tls -n hello -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -text -noout`.
+- `backend.service.name: hello` + `port.number: 80` - matches the Service from step 6.
 
 !!! warning "Wildcard vs per-host certificates"
-    Episode 5 used a wildcard certificate for the whole cluster (in your setup, likely `*.yourdomain.com`). That works great when every hostname is under the same domain. If you ever host an app on a completely different domain (say `hello.otherdomain.org`), you'd need a separate `Certificate` + `ClusterIssuer` for that domain — cert-manager can't issue a wildcard for a domain it doesn't control via DNS-01. For this episode, `hello.example.com` falls under the existing wildcard, so the annotation on the Ingress is enough.
+    Episode 5 used a wildcard certificate for the whole cluster (in your setup, likely `*.yourdomain.com`). That works great when every hostname is under the same domain. If you ever host an app on a completely different domain (say `hello.otherdomain.org`), you'd need a separate `Certificate` + `ClusterIssuer` for that domain - cert-manager can't issue a wildcard for a domain it doesn't control via DNS-01. For this episode, `hello.example.com` falls under the existing wildcard, so the annotation on the Ingress is enough.
 
-## Step 8 — wire it all together with Flux
+## Step 8 - wire it all together with Flux
 
-Now you have the pieces: namespace, ServiceAccount, PVC, ConfigMap, Secret (SOPS-encrypted), Deployment, Service, Ingress. The HomeOps way to apply these is through Flux — put them in a Kustomization that points at your `hello/` directory, and Flux reconciles them.
+Now you have the pieces: namespace, ServiceAccount, PVC, ConfigMap, Secret (SOPS-encrypted), Deployment, Service, Ingress. The HomeOps way to apply these is through Flux - put them in a Kustomization that points at your `hello/` directory, and Flux reconciles them.
 
 Create a Kustomization that lists the resources in order:
 
@@ -358,9 +358,9 @@ kubectl get pvc -n hello
 You should see the Deployment with one ready pod, the Service with an endpoint, the Ingress with an address, the Certificate as `Ready=True`, and the PVC as `Bound`.
 
 !!! tip "Watch the certificate provision"
-    The first apply is the slowest part — cert-manager has to solve the DNS-01 challenge with Cloudflare, which can take a minute or two. `kubectl get certificate -n hello -w` shows the transition from `Pending` to `Ready=True`. If it stays `Pending` for more than a few minutes, check `kubectl describe certificate hello-tls -n hello` and `kubectl get events -n hello --sort-by='.lastTimestamp'` for the reason.
+    The first apply is the slowest part - cert-manager has to solve the DNS-01 challenge with Cloudflare, which can take a minute or two. `kubectl get certificate -n hello -w` shows the transition from `Pending` to `Ready=True`. If it stays `Pending` for more than a few minutes, check `kubectl describe certificate hello-tls -n hello` and `kubectl get events -n hello --sort-by='.lastTimestamp'` for the reason.
 
-## Step 9 — a custom metric and the alert chain
+## Step 9 - a custom metric and the alert chain
 
 The app exposes `/metrics` in Prometheus format. Let's say it exports a gauge `hello_counter_total` that increments each time the greeting is served. Now we can close the loop from episode 9: a real metric → an Alertmanager alert → an ntfy notification.
 
@@ -389,20 +389,20 @@ spec:
             description: "95th percentile latency is above 1s for more than 5 minutes."
 ```
 
-This rule fires if the 95th percentile of the app's request latency exceeds 1 second for 5 minutes. The exact metric and threshold are made-up for the tutorial — replace them with whatever your real app exposes.
+This rule fires if the 95th percentile of the app's request latency exceeds 1 second for 5 minutes. The exact metric and threshold are made-up for the tutorial - replace them with whatever your real app exposes.
 ### Confirming the chain
 
 To verify the whole alerting pipeline works end to end:
 
-1. **Check the ServiceMonitor** — the kube-prometheus-stack's default ServiceMonitor (or a podMonitor you add) should be scraping the hello Service's `/metrics` port. Confirm with `kubectl get servicemonitor -n monitoring` and `kubectl get podmonitor -n hello` depending on which you use.
-2. **Check Prometheus** — in Grafana's Prometheus explore view, run `hello_counter_total` and confirm the series exists and is incrementing.
-3. **Fiddle with the threshold** — temporarily lower the alert threshold to something you can trigger (e.g. `> 0`), wait for the `for: 5m` window, and confirm you get an ntfy message. Then set it back to the real value.
-4. **Check Alertmanager** — `kubectl logs -n monitoring statefulset/kube-prometheus-stack-alertmanager` (or the specific pod `kubectl logs -n monitoring kube-prometheus-stack-alertmanager-0`) shows the alert being routed to the ntfy receiver you configured in episode 9.
+1. **Check the ServiceMonitor** - the kube-prometheus-stack's default ServiceMonitor (or a podMonitor you add) should be scraping the hello Service's `/metrics` port. Confirm with `kubectl get servicemonitor -n monitoring` and `kubectl get podmonitor -n hello` depending on which you use.
+2. **Check Prometheus** - in Grafana's Prometheus explore view, run `hello_counter_total` and confirm the series exists and is incrementing.
+3. **Fiddle with the threshold** - temporarily lower the alert threshold to something you can trigger (e.g. `> 0`), wait for the `for: 5m` window, and confirm you get an ntfy message. Then set it back to the real value.
+4. **Check Alertmanager** - `kubectl logs -n monitoring statefulset/kube-prometheus-stack-alertmanager` (or the specific pod `kubectl logs -n monitoring kube-prometheus-stack-alertmanager-0`) shows the alert being routed to the ntfy receiver you configured in episode 9.
 
 !!! warning "The Alertmanager pod is a StatefulSet, not a Deployment"
     In the kube-prometheus-stack chart, Alertmanager runs as a StatefulSet (`alertmanager-kube-prometheus-stack-alertmanager-0`). When you need to read its logs or exec into it, target the StatefulSet by its full name, `alertmanager-kube-prometheus-stack-alertmanager`. This is the same gotcha the monitoring episode reviewer caught: the chart's workload kind matters when you write `kubectl exec`/`logs`/`rollout` commands for a reader to paste.
 
-## Step 10 — what this gives you
+## Step 10 - what this gives you
 
 At this point you have:
 
@@ -412,14 +412,14 @@ At this point you have:
 - A custom Prometheus metric being scraped, with an Alertmanager rule that can page you via ntfy.
 - A clean, reusable directory layout you can copy for the next app.
 
-That's the whole platform in one app. Every layer from episodes 1–10 is now doing something visible.
+That's the whole platform in one app. Every layer from episodes 1-10 is now doing something visible.
 
 ## Where to go from here
 
-The next episode — [episode 12: is this "production"? Hardening checklist + what HomeOps adds next](/is-this-production-hardening-checklist--what-homeops-adds-next/) — takes an honest look at what you've built, what's still missing, and what "production-grade for a homelab" really means.
+The next episode - [episode 12: is this "production"? Hardening checklist + what HomeOps adds next](/is-this-production-hardening-checklist--what-homeops-adds-next/) - takes an honest look at what you've built, what's still missing, and what "production-grade for a homelab" really means.
 
-!!! info "Going further — the real HomeOps repo"
-    The actual HomeOps repo organizes all of this behind a small set of conventions (a Kustomization per app, a `secret.sops.yaml` per app that needs one, a shared Traefik middleware reference, and a three-layer Flux layering). This episode showed the underlying resources directly so you can see what each one does — the repo's structure is just a consistent way to arrange them. You don't need the repo to follow any of these steps; every manifest here is self-contained.
+!!! info "Going further - the real HomeOps repo"
+    The actual HomeOps repo organizes all of this behind a small set of conventions (a Kustomization per app, a `secret.sops.yaml` per app that needs one, a shared Traefik middleware reference, and a three-layer Flux layering). This episode showed the underlying resources directly so you can see what each one does - the repo's structure is just a consistent way to arrange them. You don't need the repo to follow any of these steps; every manifest here is self-contained.
 
 ## Recap of the series so far
 
@@ -439,4 +439,4 @@ The next episode — [episode 12: is this "production"? Hardening checklist + wh
 | 11 | **Deploy a real app end-to-end (capstone)** ← you are here |
 | 12 | Is this "production"? Hardening checklist + what HomeOps adds next |
 
-This is part of the Homelab From Scratch (Hands-On Build) series — the previous post was [Keeping it patched & safe: Renovate, Reloader, CrowdSec](/keeping-it-patched--safe-renovate-reloader-crowdsec/).
+This is part of the Homelab From Scratch (Hands-On Build) series - the previous post was [Keeping it patched & safe: Renovate, Reloader, CrowdSec](/keeping-it-patched--safe-renovate-reloader-crowdsec/).

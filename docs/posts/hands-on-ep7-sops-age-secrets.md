@@ -29,7 +29,7 @@ repo only ever holds ciphertext. Your GitOps controller (Flux, from
 cluster using a private key that lives *only* in the cluster, never in Git.
 
 By the end of this episode you'll have a secret committed to Git that is unreadable to anyone
-who doesn't hold the cluster's private key — and Flux will apply it as a normal `Secret`.
+who doesn't hold the cluster's private key - and Flux will apply it as a normal `Secret`.
 
 <!-- more -->
 
@@ -45,7 +45,7 @@ flowchart LR
 Two keys, clearly separated:
 
 - The **public key** (a `age1...` string) lives openly in `.sops.yaml` and in every encrypted
-  file. Anyone can *encrypt* with it. That's fine — encryption is the safe operation.
+  file. Anyone can *encrypt* with it. That's fine - encryption is the safe operation.
 - The **private key** (`AGE-SECRET-KEY-...`) lives *only* in a Kubernetes `Secret` called
   `sops-age`, in your `flux-system` namespace. Flux uses it to decrypt. It is never committed.
 
@@ -55,7 +55,7 @@ Two keys, clearly separated:
     tool; its keys are short `age1...` strings, far simpler than GPG. Together they let you keep
     secrets in Git without a separate vault.
 
-## Step 1 — Install the tools
+## Step 1 - Install the tools
 
 You need `sops` and `age` on the machine where you'll write secrets (your laptop or the
 "admin" box from episode 1).
@@ -75,7 +75,7 @@ sops --version
 age-keygen --version
 ```
 
-## Step 2 — Generate your age keypair
+## Step 2 - Generate your age keypair
 
 The private key stays on your machine (and later in the cluster). The public key goes into Git.
 
@@ -90,16 +90,16 @@ Public key: age1examplepublickeyf0rth3bl0gdem0nl0ngr3adabl3str1ng
 ```
 
 - `age.agekey` now holds **both** the public and private key. Guard this file like a password.
-- Copy the `Public key:` value — you'll paste it into `.sops.yaml` next.
+- Copy the `Public key:` value - you'll paste it into `.sops.yaml` next.
 
 !!! warning "Back up `age.agekey` immediately"
     If you lose this file, every secret encrypted to it becomes **unrecoverable**. Copy it to a
     password manager or an encrypted backup *before* you encrypt anything. There is no recovery.
 
-## Step 3 — Tell SOPS which key to use (`.sops.yaml`)
+## Step 3 - Tell SOPS which key to use (`.sops.yaml`)
 
 Create `.sops.yaml` at the root of your cluster Git repo. This is the one file that contains
-your public key *in plaintext* — that's expected and safe.
+your public key *in plaintext* - that's expected and safe.
 
 ```yaml
 creation_rules:
@@ -110,7 +110,7 @@ creation_rules:
 The `path_regex` means: "any file ending in `.sops.yaml` gets encrypted with this age key."
 That naming convention is what makes the next step automatic.
 
-## Step 4 — Write and encrypt a secret
+## Step 4 - Write and encrypt a secret
 
 Create a plaintext secret file. The name *must* end in `.sops.yaml` so the rule above applies.
 
@@ -132,11 +132,11 @@ Encrypt it in place:
 sops --encrypt --in-place myapp-secret.sops.yaml
 ```
 
-The file now contains ciphertext — the `API_TOKEN` value is gone, replaced by `ENC[...]`. The
+The file now contains ciphertext - the `API_TOKEN` value is gone, replaced by `ENC[...]`. The
 structure (kind, metadata, field names) is still visible, which is what makes encrypted secrets
 easy to review in PRs.
 
-## Step 5 — Verify you can decrypt it
+## Step 5 - Verify you can decrypt it
 
 Encryption only needs the public key. To *decrypt* locally you need the private key. Point SOPS
 at it with an environment variable:
@@ -153,7 +153,7 @@ You should see your original plaintext printed back. That confirms the round-tri
     any machine. You only need `SOPS_AGE_KEY_FILE` (or `sops -d --age-key ...`) when *decrypting*
     locally, which you rarely do once Flux is set up.
 
-## Step 6 — Put the private key in the cluster
+## Step 6 - Put the private key in the cluster
 
 Flux runs *inside* the cluster, so it needs the private key there. Create a `Secret` named
 `sops-age` in the `flux-system` namespace, sourced from your local `age.agekey` file:
@@ -171,10 +171,10 @@ inside the Secret. Flux looks for exactly that key.
 
 !!! warning "The private key is now in two places"
     Your laptop (`age.agekey`) and the cluster (`sops-age` Secret). Both must be backed up. The
-    cluster copy is what lets Flux decrypt — if you delete it, Flux can't apply any encrypted
+    cluster copy is what lets Flux decrypt - if you delete it, Flux can't apply any encrypted
     secret until you recreate it.
 
-## Step 7 — Tell Flux to decrypt
+## Step 7 - Tell Flux to decrypt
 
 Your Flux `Kustomization` objects need a `decryption` block so Flux knows to run SOPS before
 applying. Add this to any Kustomization that contains encrypted files:
@@ -211,9 +211,9 @@ flux bootstrap github \
   --decryption-secret=sops-age
 ```
 
-## Step 8 — Use the secret in a pod
+## Step 8 - Use the secret in a pod
 
-Nothing special here — once Flux decrypts `myapp-secret.sops.yaml`, it's a normal `Secret` in the
+Nothing special here - once Flux decrypts `myapp-secret.sops.yaml`, it's a normal `Secret` in the
 `myapp` namespace. A Deployment reads it like any other:
 
 ```yaml
@@ -225,7 +225,7 @@ env:
         key: API_TOKEN
 ```
 
-## Step 9 — Commit and let GitOps do the rest
+## Step 9 - Commit and let GitOps do the rest
 
 ```text
 git add .sops.yaml myapp-secret.sops.yaml
@@ -246,24 +246,24 @@ cluster. Your Git history holds only ciphertext.
 - **Decryption block pointing at the wrong Secret name.** It must be `sops-age` (matching the
   Secret you created in step 6), or Flux errors with "failed to decrypt".
 - **Editing an encrypted file by hand.** Never. Edit the plaintext (or `sops -d` to a temp file,
-  edit, re-encrypt) — hand-editing ciphertext corrupts it.
+  edit, re-encrypt) - hand-editing ciphertext corrupts it.
 
 ## Lessons learned
 
 - Secrets in Git are fine *if* they're encrypted, and SOPS+age keeps that almost frictionless.
-- The public key is not secret; the private key is the whole game — guard and back it up.
+- The public key is not secret; the private key is the whole game - guard and back it up.
 - Because the file structure stays visible, code review of a secret change still shows *what
   field* changed, just not the value. That's a nice security/usability balance.
 
 !!! info "Going further"
     In a larger setup you might wrap these steps (key generation, bulk encryption, a manifest of
     which secrets are "human-access" vs "machine-only") in a small task runner. The important
-    part is the flow above — the wrapper is optional. You can also encrypt with cloud KMS
+    part is the flow above - the wrapper is optional. You can also encrypt with cloud KMS
     (AWS/Azure/GCP) instead of age if your secrets live in those ecosystems; age is the
     lightest option for a homelab.
 
 ---
 
-*Part of the [Homelab From Scratch (Hands-On Build)](/) series — continue with
+*Part of the [Homelab From Scratch (Hands-On Build)](/) series - continue with
 [episode 6: distributed storage with Longhorn](/distributed-storage-with-longhorn/). Next up:
 [episode 8: remote access with Headscale](/remote-access-headscale-self-hosted-tailscale/)

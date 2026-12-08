@@ -1,0 +1,9 @@
+---
+import Base from '../../layouts/Base.astro';
+import Archive from '../../components/Archive.astro';
+import { allPosts } from '../../lib/posts';
+const posts = await allPosts();
+---
+<Base title="Archive" description="Every post, newest first.">
+  <div class="wrap"><header class="page-head"><h1>Writing</h1><p>All {posts.length} posts, newest first.</p></header><Archive posts={posts} /></div>
+</Base>

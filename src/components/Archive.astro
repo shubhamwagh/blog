@@ -1,0 +1,12 @@
+---
+import PostList from './PostList.astro';
+import type { Post } from '../lib/posts';
+const { posts } = Astro.props as { posts: Post[] };
+const years = [...new Set(posts.map((p) => p.data.date.getUTCFullYear()))];
+---
+{years.map((y) => (
+  <>
+    <h2 class="year"><a href={`/archive/${y}/`}>{y}</a></h2>
+    <PostList posts={posts.filter((p) => p.data.date.getUTCFullYear() === y)} />
+  </>
+))}

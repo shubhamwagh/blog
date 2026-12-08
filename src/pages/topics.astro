@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import { TOPICS } from '../config';
+import { allPosts, topicsOf } from '../lib/posts';
+const posts = await allPosts();
+---
+<Base title="Topics" description="Robotics, machine learning, computer vision, and the homelab and DevOps work underneath them.">
+  <div class="wrap">
+    <header class="page-head"><h1>Topics</h1><p>What I write about.</p></header>
+    <ul class="rows">
+      {TOPICS.map((t) => {
+        const n = posts.filter((p) => topicsOf(p).some((x) => x.slug === t.slug)).length;
+        return <li><a class:list={['row', { soon: !n }]} href={`/topic/${t.slug}/`}><span class="t">{t.name}<small>{t.blurb}</small></span><span class="d mono">{n ? `${n} posts` : 'soon'}</span></a></li>;
+      })}
+    </ul>
+  </div>
+</Base>
