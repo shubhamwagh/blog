@@ -1,6 +1,6 @@
 ---
 date: 2026-08-26 10:00:00
-description: A homelab monitoring incident — Prometheus's disk hit 97.6% full and was about to silently stop ingesting metrics. Why that's scarier than a normal "disk full", the two settings people confuse, and the GitOps gotcha that almost left the fix undone.
+description: "Prometheus's disk hit 97.6% and was about to silently stop ingesting metrics. Why that's worse than a normal full disk, and the GitOps gotcha in the fix."
 categories:
   - Homelab Journal
   - Homelab

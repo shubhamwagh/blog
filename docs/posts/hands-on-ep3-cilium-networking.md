@@ -1,6 +1,6 @@
 ---
 date: 2026-08-24
-description: Install Cilium as your cluster's CNI and give LoadBalancer services a real LAN IP with Cilium's L2 announcements — no cloud load balancer required.
+description: "Install Cilium as your cluster's CNI and give LoadBalancer services a real LAN IP with Cilium L2 announcements, no cloud load balancer required."
 categories:
   - Homelab
   - Kubernetes

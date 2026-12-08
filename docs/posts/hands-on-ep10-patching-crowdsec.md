@@ -1,9 +1,6 @@
 ---
 date: 2026-09-09
-description: >
-  Automated patching with Renovate, zero-downtime config reloads with Reloader,
-  and a community-powered WAF with CrowdSec — the three controllers that keep a
-  homelab safe and current without you babysitting it.
+description: "Automated patching with Renovate, zero-downtime config reloads with Reloader and a community WAF with CrowdSec: three controllers that keep a homelab safe."
 categories:
   - Homelab
   - Kubernetes

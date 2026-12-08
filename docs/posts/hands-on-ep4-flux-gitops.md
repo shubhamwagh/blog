@@ -1,6 +1,6 @@
 ---
 date: 2026-08-25
-description: Install Flux and make your cluster reconcile itself from a Git repo — every change becomes a pull request, and drift repairs itself. Covers flux bootstrap, the GitRepository source, and a 3-layer Kustomization layout that scales.
+description: "Make your cluster reconcile itself from Git with Flux: every change is a pull request and drift repairs itself. Covers bootstrap and a 3-layer layout."
 categories:
   - Homelab
   - Kubernetes

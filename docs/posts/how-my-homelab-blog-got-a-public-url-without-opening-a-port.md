@@ -1,6 +1,6 @@
 ---
 date: 2026-08-27 09:00:00
-description: Why one homelab app is public while everything else stays on the LAN, how I exposed it with a Cloudflare Tunnel instead of port-forwarding, and the misconfiguration that left my only public app (and its security tooling) blind — plus the three dashboard settings that actually matter.
+description: "Exposing one homelab app with a Cloudflare Tunnel instead of port forwarding, the misconfiguration that left it blind, and the settings that matter."
 categories:
   - Homelab Journal
   - Homelab

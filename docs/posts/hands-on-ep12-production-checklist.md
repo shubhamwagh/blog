@@ -1,6 +1,6 @@
 ---
 date: 2026-09-13
-description: An honest look at what you've built across 12 episodes — what's genuinely production-grade, what's still missing, and what "production for a homelab" really means.
+description: "An honest look at what you've built across 12 episodes: what's genuinely production-grade, what's still missing, and what 'production' means for a homelab."
 categories:
   - Homelab
   - Kubernetes

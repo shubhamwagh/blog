@@ -1,6 +1,6 @@
 ---
 date: 2026-08-27
-description: Give your homelab real replicated storage with Longhorn — install it, create a PVC that survives a node dying, and set up daily snapshots.
+description: "Give your homelab real replicated storage with Longhorn: install it, create a PVC that survives a node dying, and set up daily snapshots."
 categories:
   - Homelab
   - Kubernetes

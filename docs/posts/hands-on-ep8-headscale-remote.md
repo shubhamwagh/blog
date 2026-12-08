@@ -1,6 +1,6 @@
 ---
 date: 2026-08-30
-description: Give your homelab a private WireGuard mesh you control — run Headscale, the open-source Tailscale control plane, on a tiny public VPS and join your nodes, laptop, and phone.
+description: "Run Headscale, the open-source Tailscale control plane, on a small VPS for a private WireGuard mesh joining your nodes, laptop and phone."
 categories:
   - Homelab
   - Kubernetes
