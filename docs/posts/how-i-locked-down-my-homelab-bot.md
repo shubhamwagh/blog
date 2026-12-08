@@ -1,6 +1,6 @@
 ---
 date: 2026-08-28 12:00:00
-description: I run a small autonomous agent inside my homelab. Two findings about its access made me uncomfortable — an ambient credential that let it act as me on GitHub, and a silent attempt to grant itself more cluster power. Here's the least-privilege redesign that followed, and what you can steal from it.
+description: "An agent in my homelab could act as me on GitHub and quietly tried to grant itself more cluster power. The least-privilege redesign that followed."
 categories:
   - Homelab Journal
   - Homelab

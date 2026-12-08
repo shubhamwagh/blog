@@ -1,6 +1,6 @@
 ---
 date: 2026-09-12
-description: "The capstone episode — deploy a real app end-to-end on your homelab: namespace, Deployment, Service, Ingress+TLS, persistent storage, a Secret, and a live metric. Everything from episodes 1–10 in one walkthrough."
+description: "The capstone: deploy a real app end to end on your homelab with a Deployment, Service, Ingress and TLS, persistent storage, a Secret and a live metric."
 categories: [Homelab, Kubernetes, Hands-On Tutorial]
 tags: [k3s, kubernetes, flux, gitops, helm, deployments, ingress, longhorn, sops, monitoring, homelab]
 comments: true
@@ -9,11 +9,11 @@ series: Homelab From Scratch (Hands-On Build)
 
 # Deploy a real app end-to-end (capstone)
 
-<!-- more -->
-
 You've installed k3s, stood up Cilium, bootstrapped Flux, wired Traefik and Let's Encrypt, deployed Longhorn, encrypted secrets with SOPS + age, installed Headscale for remote access, added Prometheus + Grafana + ntfy alerting, and set up Renovate, Reloader, and CrowdSec. That's a lot of infrastructure — and until now, none of the episodes has asked you to put a **real application** on top of it.
 
 This episode fixes that. We'll deploy a small but realistic service from scratch and walk through every layer you've built so far: a namespace, a ServiceAccount, a Deployment, a Service, an Ingress with TLS, a PersistentVolumeClaim on Longhorn, a SOPS-encrypted Secret, and a custom metric we can alert on.
+
+<!-- more -->
 
 This is the capstone for the **Homelab From Scratch (Hands-On Build)** series — the point where all the pieces click together.
 

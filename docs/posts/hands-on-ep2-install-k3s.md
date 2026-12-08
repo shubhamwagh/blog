@@ -1,6 +1,6 @@
 ---
 date: 2026-08-23
-description: The moment the metal becomes a cluster — install k3s across 3 nodes with k3sup over SSH, grab a kubeconfig, and let Cilium take over networking. Shown as raw, copy-pasteable commands — no private repo or Makefile required.
+description: "Turn three machines into a cluster: install k3s with k3sup over SSH, grab a kubeconfig and hand networking to Cilium, with copy-pasteable commands."
 categories:
   - Hands-On Tutorial
   - Homelab

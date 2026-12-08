@@ -1,6 +1,6 @@
 ---
 date: 2026-08-21
-description: The hands-on homelab series intro — start here for what we're building, the hardware, who it's for, the honest "production-grade" limits, and the full 12-episode roadmap.
+description: "The hands-on homelab series intro: what we're building, the hardware, who it's for, the honest limits of 'production-grade', and the 12-episode roadmap."
 categories:
   - Hands-On Tutorial
   - Homelab

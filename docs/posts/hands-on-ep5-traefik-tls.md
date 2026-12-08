@@ -1,6 +1,6 @@
 ---
 date: 2026-08-26
-description: Put a real front door on your cluster. Install Traefik as the ingress controller and cert-manager for free Let's Encrypt certificates, issue a wildcard cert via Cloudflare DNS-01, and use Reflector to share it across namespaces — all defined in git and reconciled by Flux.
+description: "Traefik as ingress and cert-manager for free Let's Encrypt wildcard certs via Cloudflare DNS-01, shared across namespaces with Reflector, all in Git."
 categories:
   - Hands-On Tutorial
   - Homelab
