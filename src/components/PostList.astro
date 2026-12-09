@@ -4,7 +4,7 @@ const { posts, desc = false } = Astro.props as { posts: Post[]; desc?: boolean }
 ---
 <ul class="rows">
   {posts.map((p) => (
-    <li><a class="row" href={postUrl(p)}>
+    <li><a class="row post" href={postUrl(p)}>
       <span class="t">{p.data.title}{desc && p.data.description && <small>{p.data.description}</small>}</span>
       <time class="d mono" datetime={p.data.date.toISOString()}>{fmtDate(p.data.date)}</time>
     </a></li>
