@@ -132,6 +132,7 @@ const hasMermaid = post.rendered?.html.includes('language-mermaid') ?? false;
         });
       }
 
+      const touch = matchMedia('(pointer: coarse)').matches;
       async function draw() {
         const dark = document.documentElement.dataset.theme === 'dark';
         mermaid.initialize({
@@ -161,7 +162,10 @@ const hasMermaid = post.rendered?.html.includes('language-mermaid') ?? false;
           el.removeAttribute('style');
           el.querySelectorAll('.edgeLabels').forEach((g) => g.parentNode!.appendChild(g));
           placeClusterTitles(el);
-          el.style.width = `${w * 0.75 > avail ? w * 0.75 : Math.min(w, avail)}px`;
+          const compact = avail < 700 || touch;
+          const fit = w * (compact ? 0.6 : 0.75) <= avail;
+          b.fig.classList.toggle('preview', !fit && compact);
+          el.style.width = `${fit ? Math.min(w, avail) : compact ? avail : w * 0.75}px`;
           el.style.maxWidth = 'none';
           el.removeAttribute('height');
         }
@@ -174,8 +178,9 @@ const hasMermaid = post.rendered?.html.includes('language-mermaid') ?? false;
       const open = (fig: HTMLElement) => {
         body.innerHTML = fig.innerHTML;
         const el = body.querySelector('svg');
-        if (el) { const { w } = size(fig.innerHTML); el.style.width = `${Math.max(w, Math.min(innerWidth * 0.9, w * 1.6))}px`; }
+        if (el) { const { w } = size(fig.innerHTML); el.style.width = `${innerWidth < 700 || touch ? w : Math.max(w, Math.min(innerWidth * 0.9, w * 1.6))}px`; }
         dlg.showModal();
+        body.scrollTo((body.scrollWidth - body.clientWidth) / 2, 0);
       };
       for (const b of blocks) {
         b.fig.addEventListener('click', () => open(b.fig));
